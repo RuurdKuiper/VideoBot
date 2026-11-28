@@ -10,7 +10,8 @@ function asset(id: string, kind: Asset['kind'] = 'photo'): Asset {
     dateSource: 'file', included: true, mustUse: false, status: 'ready', thumbnail: '', hasAudio: kind === 'video' };
 }
 function draft(): Project {
-  const project = { ...newProject(), assets: [asset('a'), asset('b', 'video'), asset('c')] };
+  const base = newProject();
+  const project = { ...base, settings: { ...base.settings, qualityPreference: 'inclusive' as const }, assets: [asset('a'), asset('b', 'video'), asset('c')] };
   project.story = localStory(project);
   project.shots = makeTimeline(project, project.story.shots).shots;
   return project;

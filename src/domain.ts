@@ -9,31 +9,65 @@ export const SettingsSchema = z.object({
   resolution: z.number().int().min(240).max(2160), fps: z.union([z.literal(24), z.literal(30), z.literal(60)]),
   aspect: z.enum(['landscape', 'portrait', 'square']), chronological: z.boolean(),
   averageShot: z.number().min(1).max(20), maxPerSource: z.number().int().min(1).max(10),
-  captions: z.boolean(), motion: z.boolean(), fit: z.enum(['contain', 'cover', 'blur']),
+  captions: z.boolean(), motion: z.boolean(), fit: z.enum(['auto', 'contain', 'cover', 'blur']),
   musicVolume: z.number().min(0).max(1), originalVolume: z.number().min(0).max(1),
   fade: z.number().min(0).max(5), budget: z.number().min(0).max(100),
   samples: z.number().int().min(2).max(12),
   visionModel: z.string().min(1).max(100), plannerModel: z.string().min(1).max(100),
   visionInputPrice: z.number().min(0), visionOutputPrice: z.number().min(0),
   plannerInputPrice: z.number().min(0), plannerOutputPrice: z.number().min(0),
+  editStyle: z.enum(['cinematic', 'energetic', 'reflective']).default('cinematic'),
+  qualityPreference: z.enum(['balanced', 'strict', 'inclusive']).default('balanced'),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export const defaults: Settings = {
   duration: 60, maxDuration: 300, resolution: 1080, fps: 30, aspect: 'landscape',
   chronological: true, averageShot: 5, maxPerSource: 3, captions: false, motion: true,
-  fit: 'blur', musicVolume: 0.65, originalVolume: 0.3, fade: 1.5, budget: 1,
+  fit: 'auto', musicVolume: 0.65, originalVolume: 0.3, fade: 1.5, budget: 1,
   samples: 4, visionModel: 'gpt-6-luna', plannerModel: 'gpt-6.2-sol',
   visionInputPrice: 0.1, visionOutputPrice: 0.5, plannerInputPrice: 2, plannerOutputPrice: 10,
+  editStyle: 'cinematic', qualityPreference: 'balanced',
+};
+export const QualityWindowSchema = z.object({
+  id: z.string(), start: z.number().min(0), end: z.number().min(0),
+  clarity: z.number().min(0).max(1).nullable(), exposure: z.number().min(0).max(1),
+  stability: z.number().min(0).max(1).nullable(), confidence: z.number().min(0).max(1),
+  motion: z.enum(['steady', 'smooth', 'unstable', 'unknown']),
+  score: z.number().min(0).max(1), reasons: z.array(z.string()),
+  validPairs: z.number().int().min(0), totalPairs: z.number().int().min(0),
+});
+export const TechnicalQualitySchema = z.object({
+  version: z.literal(1), inspectedFrames: z.number().int().min(0),
+  windows: z.array(QualityWindowSchema).max(40),
+});
+export type QualityWindow = z.infer<typeof QualityWindowSchema>;
+export type TechnicalQuality = z.infer<typeof TechnicalQualitySchema>;
+export const RoleSchema = z.enum(['establish', 'action', 'detail', 'reaction', 'payoff', 'ambience']);
+export const ScaleSchema = z.enum(['wide', 'medium', 'close', 'mixed', 'unknown']);
+export const EditorialFields = {
+  role: RoleSchema.nullish(), scale: ScaleSchema.nullish(),
+  usableIn: z.number().min(0).nullish(), usableOut: z.number().min(0).nullish(),
+  eventIn: z.number().min(0).nullish(), eventOut: z.number().min(0).nullish(),
+  candidateId: z.string().nullish(),
 };
 export const HighlightSchema = z.object({
   start: z.number().min(0), end: z.number().min(0), description: z.string().max(500),
   score: z.number().min(0).max(1),
 });
+export const FramingSchema = z.object({
+  mode: z.enum(['preserve', 'subject']),
+  x: z.number().min(0).max(1), y: z.number().min(0).max(1),
+  width: z.number().min(0).max(1), height: z.number().min(0).max(1),
+  confidence: z.number().min(0).max(1), consistency: z.enum(['consistent', 'unknown']),
+  reason: z.string().max(400),
+});
 export const AnalysisSchema = z.object({
   summary: z.string().max(1500), tags: z.array(z.string().max(80)).max(15),
   mood: z.enum(['calm', 'uplifting', 'adventurous', 'joyful', 'reflective']),
   quality: z.number().min(0).max(1), highlights: z.array(HighlightSchema).max(12),
+  framing: FramingSchema.optional(),
 });
+export const AnalysisResponseSchema = AnalysisSchema.extend({ framing: FramingSchema });
 export type Analysis = z.infer<typeof AnalysisSchema> & { key: string; model: string; refined?: boolean };
 export type Sample = { time: number; image: string; quality: number };
 export const AssetSchema = z.object({
@@ -47,11 +81,13 @@ export const AssetSchema = z.object({
   codec: z.string().optional(), rotation: z.number().optional(), hdr: z.boolean().optional(),
   analysis: AnalysisSchema.extend({ key: z.string(), model: z.string(), refined: z.boolean().optional() }).optional(),
   samples: z.array(z.object({ time: z.number(), image: z.string(), quality: z.number() })).optional(),
+  technical: TechnicalQualitySchema.optional(),
 });
 export type Asset = z.infer<typeof AssetSchema>;
 export const ProposalSchema = z.object({
   assetId: z.string(), start: z.number().min(0), end: z.number().min(0),
   duration: z.number().positive().max(300), caption: z.string().max(240), reason: z.string().max(500),
+  ...EditorialFields,
 });
 export type Proposal = z.infer<typeof ProposalSchema>;
 export const StorySchema = z.object({
@@ -59,13 +95,26 @@ export const StorySchema = z.object({
   mood: z.enum(['calm', 'uplifting', 'adventurous', 'joyful', 'reflective']),
   chapters: z.array(z.object({ title: z.string().max(160), summary: z.string().max(500), assetIds: z.array(z.string()) })).max(30),
   shots: z.array(ProposalSchema).max(300),
+  soundtrack: z.object({ trackId: z.string().nullable(), reason: z.string().max(800) }).optional(),
 });
 export type Story = z.infer<typeof StorySchema>;
+export const StoryResponseSchema = StorySchema.extend({
+  shots: z.array(ProposalSchema.extend({
+    role: RoleSchema, scale: ScaleSchema,
+    usableIn: z.number().min(0).nullable(), usableOut: z.number().min(0).nullable(),
+    eventIn: z.number().min(0).nullable(), eventOut: z.number().min(0).nullable(),
+    candidateId: z.string().nullable(),
+  })).max(300),
+  soundtrack: z.object({ trackId: z.string().nullable(), reason: z.string().max(800) }),
+});
 export const ShotSchema = z.object({
   id: z.string(), assetId: z.string(), sourceIn: z.number().min(0), sourceOut: z.number().min(0),
   timelineStart: z.number().min(0), duration: z.number().positive(),
   caption: z.string().max(240), reason: z.string().max(500), locked: z.boolean(),
   fit: z.enum(['contain', 'cover', 'blur']), motion: z.boolean(), volume: z.number().min(0).max(1),
+  ...EditorialFields,
+  focalX: z.number().min(0).max(1).optional(), focalY: z.number().min(0).max(1).optional(),
+  framingMode: z.enum(['auto', 'manual']).optional(), framingReason: z.string().max(600).optional(),
 });
 export type Shot = z.infer<typeof ShotSchema>;
 export const TrackSchema = z.object({
@@ -88,6 +137,7 @@ export const SnapshotSchema = z.object({
   label: z.string(), settings: SettingsSchema, shots: z.array(ShotSchema), story: StorySchema.nullable(),
   musicId: z.string().nullable(), musicOffset: z.number(), musicChosenByUser: z.boolean().default(false),
   rules: z.array(z.object({ id: z.string(), included: z.boolean(), mustUse: z.boolean() })),
+  musicReason: z.string().max(1000).default(''),
   removedAssets: z.array(z.object({ asset: AssetSchema, index: z.number().int().min(0) })).max(500).optional(),
   addedAssetIds: z.array(z.string()).max(500).optional(),
 });
@@ -98,13 +148,14 @@ export const ProjectSchema = z.object({
   musicId: z.string().nullable(), musicOffset: z.number().min(0), musicChosenByUser: z.boolean().default(false), customTracks: z.array(TrackSchema).max(30),
   usage: z.array(UsageSchema).max(10000), chat: z.array(ChatSchema).max(500),
   history: z.array(SnapshotSchema).max(30),
+  musicReason: z.string().max(1000).default(''),
 });
 export type Project = z.infer<typeof ProjectSchema>;
 export function newProject(): Project {
   const now = new Date().toISOString();
   return { version: VERSION, id: uid(), name: 'My next adventure', revision: 0, created: now, updated: now,
     brief: '', settings: { ...defaults }, assets: [], shots: [], story: null,
-    musicId: 'travel-around', musicOffset: 0, musicChosenByUser: false, customTracks: [], usage: [], chat: [], history: [] };
+    musicId: 'travel-around', musicOffset: 0, musicChosenByUser: false, musicReason: '', customTracks: [], usage: [], chat: [], history: [] };
 }
 export const totalDuration = (shots: Shot[]) => shots.reduce((n, s) => Math.max(n, s.timelineStart + s.duration), 0);
 export const spent = (project: Project) => project.usage.reduce((n, u) => n + u.cost, 0);
@@ -122,7 +173,7 @@ type AssetHistory = Pick<z.infer<typeof SnapshotSchema>, 'removedAssets' | 'adde
 export function captureSnapshot(project: Project, label: string, assetHistory: AssetHistory = {}): z.infer<typeof SnapshotSchema> {
   return { label, settings: project.settings, shots: project.shots, story: project.story,
     musicId: project.musicId, musicOffset: project.musicOffset, musicChosenByUser: project.musicChosenByUser,
-    rules: project.assets.map(a => ({ id: a.id, included: a.included, mustUse: a.mustUse })), ...assetHistory };
+    rules: project.assets.map(a => ({ id: a.id, included: a.included, mustUse: a.mustUse })), musicReason: project.musicReason, ...assetHistory };
 }
 export function revise(project: Project, patch: Partial<Project>, label: string, assetHistory: AssetHistory = {}): Project {
   const snapshot = captureSnapshot(project, label, assetHistory);
@@ -141,5 +192,6 @@ export function undo(project: Project): Project {
   if (assets.length > 500) throw new Error('Undo would exceed the 500-item import limit. Download a project backup before changing the collection.');
   return { ...project, settings: s.settings, shots: s.shots, story: s.story, musicId: s.musicId,
     musicOffset: s.musicOffset, musicChosenByUser: s.musicChosenByUser, assets: assets.map(a => ({ ...a, ...rules.get(a.id) })),
+    musicReason: s.musicReason,
     history: project.history.slice(0, -1), revision: project.revision + 1, updated: new Date().toISOString() };
 }

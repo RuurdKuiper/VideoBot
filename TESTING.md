@@ -98,3 +98,42 @@ Hosted smoke test in Chrome 158.0.8127.37:
 - No API calls or credits were used for deployment verification.
 
 Detailed local evidence is in artifacts/deployment-verification.json and artifacts/deployed-demo.mp4 (ignored by Git).
+
+## Editorial quality, framing, music, and settings follow-up
+
+Local verification on 2026-11-28:
+
+- **51 unit tests passed.** Covers strict AI response contracts, measured/unknown quality states, cropped output enlargement, quality overrides, usable ranges, protected action endpoints, frame-rate/beat changes, repeated sources with locks, creative-order preservation, legacy projects, manual/chat trim rejection, soundtrack recommendations and manual-choice retention.
+- **14 default Chrome browser tests passed.** Includes the existing media/persistence/codec/export flows plus settings refresh, free temporal checks, actual portrait-crop export, automatic/manual music, parallel analysis and cache reuse. The longer benchmark is skipped in the default run and passed separately.
+- Type/build, whitespace checks and the distribution secret/private-file scan passed. Vite still reports the existing large media-engine/AAC bundle warning.
+- The codec fixtures intentionally use Include more: their 320×180 landscape sources fall below Balanced quality at a 480p output. Their purpose is rotation/VFR/audio compatibility, separate from output-resolution screening.
+
+### Quality and source constraints
+
+Eight small original CC0 clips in tests/fixtures/quality/ cover stationary camera, constant pan, jerky translation, independent subject movement, blurred detail, weak exposure and a steady core inside shaky ends. The app's adjacent-frame estimator identifies the controlled jerky ranges, keeps pans/independent subject motion distinct, and finds the stationary [2,4] core. A flat field and isolated image return unknown stability; unknown focus/motion is not treated as measured poor quality.
+
+The heuristics operate on sampled short sequences, up to eight per video, and are not qualified as a general handheld-camera diagnosis. Rotation/zoom/parallax, water, low texture, occlusion and scene changes can make registration unreliable; these observations remain unknown. Low-resolution edge detail is a relative clue, not a universal focus score. Long uninspected sections may contain missed highlights.
+
+The timeline stays within stored usable intervals and contains any explicitly protected action. Music, frame-rate/settings changes, saved-project reopening, manual edits and chat all preserve these constraints. New automatic photo holds are bounded, with shorter-output notices when needed. Deliberately long manual holds remain possible. Tests verify constraints; a broader human preference comparison is still needed to establish general editorial improvement.
+
+### Actual framing and export
+
+A controlled localized-subject image and a wide landscape with colored edge landmarks exercise opposite-orientation delivery. The exported portrait MP4 keeps the localized red subject centered and both landscape edge landmarks visible. This checks rendered content rather than only proposed JSON. Preview and export use the same focal-coordinate placement. Missing/uncertain subject evidence falls back to the full composition; manual overrides survive output changes.
+
+AI subject boxes cover the supplied samples. Crops are static, not tracked through every source frame, so unsampled subject movement remains a limit. Existing v3 analyses are reused without new charges and keep conservative framing until explicitly reanalyzed.
+
+Rechecked source codec fixtures: H.264/AAC MP4, exact 12.000-second video track; rotation-aware reference RGB MAE approximately 3.1–7.94/255. Original-sound RMS is about 0.0375 on audio clips and zero on silent clips.
+
+### Small real Namibia AI workflow
+
+The current namib/ folder contains 55 MOVs and no original JPEGs. Used only the two smallest clips (about 7 MB/1.08 s and 11 MB/9.60 s) plus three 1280-pixel JPEG stills extracted from the latter. Derived stills stay in ignored artifacts/ and are recorded as file-date fallback, not original-photo EXIF capture evidence.
+
+Analysis and the simple caption chat with gpt-6-luna, and story planning with gpt-6.2-sol, passed the new structured contracts. All five assets received framing assessments; local quality checks inspected 1/1/1/9/80 frames. The planner chose the available Acoustic track and explained its gentler opening/100 BPM fit. Cache reuse made no extra requests; chat changed the requested caption; the saved project omitted the testing key and reload cleared it. The rendered film contains a selected video moment and a still, without requiring all five imported items.
+
+Output: 1920×1080 H.264/AAC, 12.000-second video track (12.030688-second container including AAC padding). Latest local film: artifacts/namibia-small-test.mp4. Seven paid requests cost approximately US$0.0171045 at configured rates; cumulative authorized testing is approximately US$0.0270537. An earlier queue-check attempt failed before network calls, cost US$0, was fixed, and now has a four-asset mocked browser regression test.
+
+### Updated long encoding benchmark
+
+Explicit manual holds of the three generated demo stills plus its four-second video keep this an encoding benchmark rather than a test of automatic editorial pacing. Rechecked 300.000 seconds at 1920×1080/30 fps: 38.233 seconds rendering, 23,900,400 bytes, H.264/AAC, no AI. This still does not establish performance for hundreds of long 4K sources.
+
+Independent J/L audio, automatic color matching/stabilization and a separate assembled-film critique remain deferred. The story prompt includes an editorial self-check, without an extra review request.

@@ -21,9 +21,9 @@ The app has no server runtime. The local .env key is used only by optional devel
 ## Create a film
 
 1. **Import:** select local files or a folder. Up to 500 items are supported. Use the header to change target duration, resolution, and other project settings. Inspect a media card to correct uncertain capture dates, include/exclude it, or mark it as must-use. The top-right cross removes it from the project and removes its timeline uses; original files stay untouched. Undo restores the media and edit.
-2. **Analysis:** VideoBot analyzes resized photos and timestamped video samples. A local scan favors sharp, visually distinct frames while maintaining time coverage. Selected longer clips can receive a closer pass. Results are cached locally.
-3. **Story:** review a visual story and chronological chapters grounded in your actual media.
-4. **Music:** choose from the seven supplied tracks or upload your own. Music is analyzed locally. Beat grids are estimates and can be corrected using BPM and first-beat controls.
+2. **Analysis:** free local checks estimate clarity, extreme exposure, usable ranges and image-motion stability from short adjacent-frame sequences. AI sees resized photos and selected video samples; longer clips can receive a closer pass. Inspect quality evidence, mark favorites must-use, or choose Include more to override screening. Results are cached.
+3. **Story:** review a visual story and chronological chapters. The AI gets relevant editing rules: purposeful shots, cleaner equivalent takes, varied supported framing, readable actions and an honest opening/ending. Choose cinematic, energetic or reflective style in settings.
+4. **Music:** VideoBot selects available music using the story mood and track metadata. Choose from seven supplied tracks or your uploads; **Choose for me** makes a local recommendation without AI. Manual choices are preserved. Beat estimates can be corrected using BPM and first-beat controls.
 5. **Edit:** preview the shared timeline, select shots, adjust trims/captions/framing/sound, or lock moments. Ask the editor for changes. Undo restores earlier editing decisions.
 6. **Your film:** render and download an H.264/AAC MP4. Larger exports can write directly to a chosen file in supporting browsers.
 
@@ -32,9 +32,13 @@ The app has no server runtime. The local .env key is used only by optional devel
 **Refresh film** is available in the header:
 
 - **Update story & render:** reuse cached analyses, analyze new/changed media, rewrite the story, and render. An explicit checkbox allows paid reanalysis of existing media.
-- **Retime existing edit:** keep the same shots, captions, framing, and overall length while adjusting unlocked cuts to the soundtrack. No AI requests.
+- **Apply updated settings:** update shape, resolution, caption visibility, smart framing, audio, duration and music timing on the existing shot selection. No AI requests. Preview, then render a new download. Story/quality preferences affect the next storyboard; they do not silently replace existing shots.
 
 Selecting a different soundtrack already retimes the current edit without rewriting its story.
+
+**Smart framing** works per shot when analysis supports a crop. A localized ship surrounded by water can be centered in portrait; wide scenery or an uncertain subject retains its full composition. The shot inspector explains the decision and allows fit/crop-center overrides. Existing analyses without subject-region evidence use a conservative full-image fallback until explicitly reanalyzed.
+
+Usable source bounds and protected action endpoints take priority over beat matching. If good material cannot fill the target, automatic output stays shorter instead of stretching into rejected footage or padding photos. Deliberate manual still holds remain available.
 
 ## Projects and privacy
 
@@ -88,6 +92,8 @@ npm run test:real
 
 The real-media developer test expects the locally provided namib/ and music/ folders; they are ignored by Git. It uses a few photos/MOVs and one song, not the full trip. Live tests maintain an ignored usage ledger and limit each run to at most US$0.50, with a cumulative US$3 test guard. Never enable browser traces containing real keys.
 
+Set VIDEOBOT_AUTO_MUSIC=1 for the real-media test to exercise automatic selection from the bundled library. If namib/ contains only videos, it derives three small test JPEGs from one of the same two selected clips, writes them under ignored artifacts/, and reports their provenance.
+
 artifacts/ and test-results/ contain local reports, screenshots, and exported test films and are excluded from publication.
 
 ## Deployment
@@ -105,9 +111,12 @@ VIDEOBOT_BASE_PATH=/VideoBot/ npm run build
 | Module | Responsibility |
 | --- | --- |
 | src/domain.ts | Schemas, settings, project revisions, and undo |
-| src/project.ts | Non-destructive media removal and dependent timeline/story cleanup |
+| src/project.ts | Media removal, local settings updates and existing-edit retiming |
 | src/media.ts | Metadata, fingerprints, image decoding, adaptive video samples |
-| src/features.ts / features.worker.ts | Local image quality/novelty inputs and audio features |
+| src/features.ts / features.worker.ts | Background image, temporal-quality and audio features |
+| src/quality.ts | Confidence-aware quality estimates, output-aware screening and usable ranges |
+| src/framing.ts | Conservative subject crops, full-composition fallback and shared placement |
+| src/editorial.ts | Compact task-specific editing guidance supplied to AI |
 | src/openai.ts | Structured AI calls, usage reservations, story/chat validation |
 | src/timeline.ts | Chronological selection, source bounds, musical timing |
 | src/audio.ts | Uploaded music inspection and chunked source/music mixing |
@@ -123,4 +132,4 @@ The app uses React, Mediabunny, its AAC extension, exifr, idb, Zod, and Lucide. 
 
 The original [notebook](video-bot-3000.ipynb) is retained as historical reference.
 
-Editorial improvement priorities are documented in the [field guide](Video_Production_and_Editing_Field_Guide.md) and the plan's follow-up roadmap. The planner receives coarse visual quality and source/output dimensions; reliable temporal shake assessment and protected usable-window scheduling are still planned.
+Editorial priorities are documented in the [field guide](Video_Production_and_Editing_Field_Guide.md) and project plan. Quality measurements are conservative heuristics on sampled windows, not full-video or professional quality assessment. Sparse samples can miss subject movement; smart video crops are static, not object tracking. Color matching, stabilization, independent audio bridges and a separate assembled-film review remain future work.

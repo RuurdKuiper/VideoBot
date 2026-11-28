@@ -94,9 +94,9 @@ Score **source feasibility, fidelity to the source, story and payoff, visual cla
 
 ## VideoBot implementation priorities
 
-Implementation review: 2026-11-28. The handbook above describes the desired editing decisions. This appendix maps those decisions to the current browser application; proposed capabilities below are not claims of existing functionality.
+Implementation review: 2026-11-28. The handbook above describes the desired editing decisions. This appendix records the initial gaps and implementation principles. See the implementation update below and PROJECT_PLAN.md for current status; remaining proposals are not claims of existing functionality.
 
-### What the current code is missing
+### Gaps found at the start of this review
 
 1. The media analysis has one coarse visual-quality score based on sampled images. Before this review, the story planner was not receiving that score or the original dimensions. Those fields are now supplied, alongside the output shape/size and an explicit statement that camera stability is unassessed.
 2. Local sharpness/brightness and visual-change heuristics help choose sample images. They are not a reliable evaluation of the quality of every moment in a video, and sparse stills do not establish shake, sustained focus, or complete action timing.
@@ -149,3 +149,13 @@ These are proposed fields. They require schema/cache migration and a revised tim
 Compare old and revised edits made from the same small supplied collection, brief, output shape, runtime target, and music. Include a clean generic take versus a weaker unique action; a steady interval inside a shaky clip; a crop that hides the action; repeated scenery; and a beat near an important reveal.
 
 Measure source feasibility, source fidelity, story/payoff, visual clarity, pacing/continuity, and audio/delivery separately. Record a reason for each preference, and mark unobserved dimensions. First verify that the source windows and events are preserved; then watch at normal speed, muted and with sound. A clean validator pass does not by itself prove an engaging film.
+
+### Implementation update
+
+The browser app now has local sampled capture-quality windows with explicit unknown/confidence states; output-aware resolution checks; quality preferences and must-use overrides; persistent usable/protected source constraints; and role/style-based pacing with limits on automatic photo padding. Beat snapping, chat/manual edits, settings refresh and export share the same constraints.
+
+Relevant rules from this guide are compact stage-specific instructions in src/editorial.ts, accompanied by actual candidate evidence. Analysis separates subject significance from visible capture quality; the storyboard assigns purpose and varies supported coverage while preserving chronology and observed action. Missing evidence does not license invented camera-motion assessments, reactions, or action endpoints. The stronger planner also selects available music using story mood and catalog metadata; a local Choose for me path avoids extra AI calls.
+
+Smart framing uses a normalized region enclosing a localized subject across the supplied samples. A ship with expendable water around it may be cropped and centered; broad landscapes, groups, uncertain regions and subjects that cannot fit with margin retain the full composition. Preview/export use the same static focal coordinates, with individual manual overrides. This is sampled evidence and static reframing, not object tracking or a guarantee that unobserved motion stays within the crop.
+
+Controlled fixtures verify steady/panning/jerky motion, independent subject movement, weak exposure/detail, safe source windows and rendered crop content. These tests establish specific constraints, not professional editing quality across arbitrary trips. A broader human comparison, independent sound bridges, color matching, stabilization and separate assembled-film critique remain future work.

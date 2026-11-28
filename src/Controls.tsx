@@ -1,6 +1,8 @@
 import { cloneElement, isValidElement, useEffect, useId, useState, type ReactNode, type ReactElement } from 'react';
 import { X, Lock, Trash2 } from 'lucide-react';
 import { dimensions, type Asset, type Settings, type Shot } from './domain';
+import { qualityDecision, usableWindows } from './quality';
+import { suggestFraming } from './framing';
 
 export function Modal({ title, children, close, wide = false }: { title: string; children: ReactNode; close: () => void; wide?: boolean }) {
   useEffect(() => {
@@ -46,7 +48,9 @@ export function SettingsDialog({ value, save, close, storageLabel, clearWorkspac
       <Field label="Frame rate"><select value={s.fps} onChange={e => update('fps', +e.target.value as Settings['fps'])}>{[24,30,60].map(n => <option key={n} value={n}>{n} fps</option>)}</select></Field>
       <Field label="Average shot length (seconds)"><input type="number" min="1" max="20" value={s.averageShot} onChange={e => update('averageShot', +e.target.value)}/></Field>
       <Field label="Maximum shots per source"><input type="number" min="1" max="10" value={s.maxPerSource} onChange={e => update('maxPerSource', +e.target.value)}/></Field>
-      <Field label="Mixed orientations"><select value={s.fit} onChange={e => update('fit', e.target.value as Settings['fit'])}><option value="blur">Fit with soft background</option><option value="contain">Fit with dark bars</option><option value="cover">Crop to fill</option></select></Field>
+      <Field label="Mixed orientations" hint="Smart framing crops around a localized subject when the analysis supports it; wide scenes keep their full composition."><select value={s.fit} onChange={e => update('fit', e.target.value as Settings['fit'])}><option value="auto">Smart framing · per shot</option><option value="blur">Fit with soft background</option><option value="contain">Fit with dark bars</option><option value="cover">Crop to fill</option></select></Field>
+      <Field label="Editing style"><select value={s.editStyle} onChange={e => update('editStyle', e.target.value as Settings['editStyle'])}><option value="cinematic">Cinematic · varied and deliberate</option><option value="energetic">Energetic · shorter, lively moments</option><option value="reflective">Reflective · more breathing room</option></select></Field>
+      <Field label="Capture quality" hint="Affects new shot selection. Must-use favorites can override quality screening."><select value={s.qualityPreference} onChange={e => update('qualityPreference', e.target.value as Settings['qualityPreference'])}><option value="balanced">Balanced · prefer clean footage</option><option value="strict">Strict · strongest captures</option><option value="inclusive">Include more · keep weaker moments eligible</option></select></Field>
       <Field label="Music volume"><input type="range" min="0" max="1" step="0.01" value={s.musicVolume} onChange={e => update('musicVolume', +e.target.value)}/></Field>
       <Field label="Original audio volume"><input type="range" min="0" max="1" step="0.01" value={s.originalVolume} onChange={e => update('originalVolume', +e.target.value)}/></Field>
       <Field label="Ending fade (seconds)"><input type="number" min="0" max="5" step="0.5" value={s.fade} onChange={e => update('fade', +e.target.value)}/></Field>
@@ -73,11 +77,12 @@ export function SettingsDialog({ value, save, close, storageLabel, clearWorkspac
         Clearing this workspace removes saved project data, cached analyses, and uploaded music. Original media files are untouched.</p>
       <button className="button secondary danger" onClick={clearWorkspace}>Clear local workspace</button>
     </details>
+    <p className="muted small-text">Output, captions, framing, and audio apply to the existing edit. New story preferences take effect when you create or rewrite the story. Locked shots keep their individual trims and styling.</p>
     <footer><button className="button secondary" onClick={close}>Cancel</button><button className="button primary" onClick={() => save(s)}>Apply settings</button></footer>
   </Modal>;
 }
-export function AssetDialog({ asset, linked, save, refine, close, disabled = false }: {
-  asset: Asset; linked: boolean; save: (asset: Asset) => void; refine: () => void; close: () => void; disabled?: boolean;
+export function AssetDialog({ asset, linked, save, refine, close, settings, disabled = false }: {
+  asset: Asset; linked: boolean; save: (asset: Asset) => void; refine: () => void; close: () => void; settings: Settings; disabled?: boolean;
 }) {
   const [date, setDate] = useState(asset.captureDate ? new Date(new Date(asset.captureDate).getTime() - new Date(asset.captureDate).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '');
   const [initialDate] = useState(date);
@@ -86,6 +91,13 @@ export function AssetDialog({ asset, linked, save, refine, close, disabled = fal
     <p className="filename">{asset.name}</p>
     <div className="pill-row"><span className="pill">{asset.width} × {asset.height}</span><span className="pill">{asset.kind}</span><span className="pill">{linked ? 'Linked on this device' : 'Relink source file'}</span></div>
     {asset.issue && <p className="notice">{asset.issue}</p>}
+    {asset.technical && <details className="advanced"><summary>Capture quality and usable moments</summary>
+      <p className="muted small-text">Local estimates from {asset.technical.inspectedFrames} small frames. Long videos are sampled in short sequences; uninspected moments and unreliable motion measurements remain unknown.</p>
+      {asset.technical.windows.map(w => <p className="highlight-line" key={w.id}><strong>{asset.kind === 'video' ? w.start.toFixed(1) + '–' + w.end.toFixed(1) + 's · ' : ''}{w.motion === 'unknown' ? 'Motion unassessed' : w.motion + ' image motion (estimate)'}</strong><br/>
+        {qualityDecision(asset, w, settings).usable ? 'Eligible' : 'Below your quality preference'} · {qualityDecision(asset, w, settings).reasons.join(' · ') || 'No strong capture concern detected'}</p>)}
+      <p>{usableWindows(asset, settings).length} eligible {asset.kind === 'photo' ? 'photo' : 'source ranges'}. Must-use and Include more can override screening.</p>
+    </details>}
+    {asset.analysis?.framing && <p className="muted small-text">Composition: {asset.analysis.framing.reason}</p>}
     <Field label="Capture date and time" hint={'Date source: ' + asset.dateSource + '. File/container dates may be approximate.'}>
       <input type="datetime-local" value={date} disabled={disabled} onChange={e => setDate(e.target.value)}/>
     </Field>
@@ -104,8 +116,8 @@ export function AssetDialog({ asset, linked, save, refine, close, disabled = fal
       }}>Done</button></footer>
   </Modal>;
 }
-export function ShotInspector({ shot, asset, save, remove, unlock, disabled = false }: {
-  shot: Shot; asset: Asset; save: (s: Shot) => void; remove: () => void; unlock: () => void; disabled?: boolean;
+export function ShotInspector({ shot, asset, settings, save, remove, unlock, disabled = false }: {
+  shot: Shot; asset: Asset; settings: Settings; save: (s: Shot) => void; remove: () => void; unlock: () => void; disabled?: boolean;
 }) {
   const [s, set] = useState(shot);
   useEffect(() => set(shot), [shot]);
@@ -117,10 +129,16 @@ export function ShotInspector({ shot, asset, save, remove, unlock, disabled = fa
       {asset.kind === 'video' ? <><Field label="Source start (seconds)"><input disabled={shot.locked} type="number" min="0" max={asset.duration} step="0.1" value={s.sourceIn} onChange={e => set({ ...s, sourceIn: +e.target.value })}/></Field>
         <Field label="Source end (seconds)"><input disabled={shot.locked} type="number" min="0" max={asset.duration} step="0.1" value={s.sourceOut} onChange={e => set({ ...s, sourceOut: +e.target.value })}/></Field></>
         : <Field label="Hold for (seconds)"><input disabled={shot.locked} type="number" min="0.1" max="300" step="0.1" value={s.duration} onChange={e => set({ ...s, duration: +e.target.value })}/></Field>}
-      <Field label="Image fit"><select disabled={shot.locked} value={s.fit} onChange={e => set({ ...s, fit: e.target.value as Shot['fit'] })}><option value="blur">Soft background</option><option value="contain">Dark bars</option><option value="cover">Crop to fill</option></select></Field>
+      <Field label="Image fit"><select disabled={shot.locked} value={s.framingMode === 'auto' ? 'auto' : s.fit} onChange={e => set(e.target.value === 'auto' ? { ...s, ...suggestFraming(asset, { ...settings, fit: 'auto' }) }
+        : { ...s, fit: e.target.value as Shot['fit'], framingMode: 'manual', framingReason: 'Your shot framing override.' })}><option value="auto">Smart framing</option><option value="blur">Soft background</option><option value="contain">Dark bars</option><option value="cover">Crop to fill</option></select></Field>
+      {s.fit === 'cover' && <><Field label="Crop center · horizontal"><input disabled={shot.locked} type="range" min="0" max="1" step="0.01" value={s.focalX ?? .5} onChange={e => set({ ...s, focalX: +e.target.value, framingMode: 'manual', framingReason: 'Your crop center.' })}/></Field>
+        <Field label="Crop center · vertical"><input disabled={shot.locked} type="range" min="0" max="1" step="0.01" value={s.focalY ?? .5} onChange={e => set({ ...s, focalY: +e.target.value, framingMode: 'manual', framingReason: 'Your crop center.' })}/></Field></>}
       <Field label="Original sound"><input disabled={shot.locked || !asset.hasAudio} type="range" min="0" max="1" step="0.01" value={s.volume} onChange={e => set({ ...s, volume: +e.target.value })}/></Field>
       {asset.kind === 'photo' && <label className="check-label"><input disabled={shot.locked} type="checkbox" checked={s.motion} onChange={e => set({ ...s, motion: e.target.checked })}/> Gentle motion</label>}
     </div>
+    <p className="muted small-text">{s.role ? s.role + ' · ' : ''}{s.framingReason || 'Your framing preference.'}
+      {s.usableIn != null && s.usableOut != null && asset.kind === 'video' ? ' Usable source: ' + s.usableIn.toFixed(1) + '–' + s.usableOut.toFixed(1) + 's.' : ''}
+      {s.eventIn != null && s.eventOut != null ? ' Protected action: ' + s.eventIn.toFixed(1) + '–' + s.eventOut.toFixed(1) + 's.' : ''}</p>
     <div className="action-row"><button className="button secondary danger" disabled={shot.locked} onClick={remove}><Trash2 size={15}/>Remove shot</button>
       <button className="button primary" disabled={shot.locked} onClick={() => save(s)}>Apply shot changes</button></div>
   </fieldset>;

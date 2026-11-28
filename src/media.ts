@@ -1,8 +1,9 @@
 import { ALL_FORMATS, BlobSource, CanvasSink, Input } from 'mediabunny';
 import exifr from 'exifr';
-import type { Asset, Sample } from './domain';
+import type { Asset, Sample, Settings, TechnicalQuality } from './domain';
 import { features } from './worker';
 import type { imageFeatures } from './features';
+import { qualityCandidates, type QualityFrame, type assessQualityFrames } from './quality';
 
 export const isPhoto = (file: File) => file.type.startsWith('image/') || /\.(jpe?g|png|webp|avif|heic|heif|gif)$/i.test(file.name);
 export const isMedia = (file: File) => isPhoto(file) || file.type.startsWith('video/') || /\.(mp4|mov|m4v|webm|mkv|avi)$/i.test(file.name);
@@ -89,18 +90,58 @@ export async function inspectFile(file: File, signal?: AbortSignal): Promise<Ass
   }
   return base;
 }
-export async function sampleAsset(asset: Asset, file: File, count: number, signal?: AbortSignal, times?: number[]): Promise<Sample[]> {
+// Contiguous short sequences provide motion evidence; distant stills do not. Long sources are sampled, not exhaustively scanned.
+export async function assessAsset(asset: Asset, file: File, signal?: AbortSignal): Promise<TechnicalQuality> {
+  checkAbort(signal);
+  const result: TechnicalQuality = { version: 1, inspectedFrames: 0, windows: [] };
+  const measure = async (frames: QualityFrame[], width: number, height: number, start: number, end: number) => {
+    checkAbort(signal);
+    const metrics = await features<ReturnType<typeof assessQualityFrames>>('quality', { frames, width, height }, frames.map(f => f.pixels.buffer));
+    checkAbort(signal);
+    result.inspectedFrames += frames.length;
+    result.windows.push({ id: 'w' + result.windows.length, start, end, ...metrics });
+  };
+  if (asset.kind === 'photo') {
+    const bitmap = await loadPhoto(file);
+    try {
+      const canvas = thumbnail(bitmap, bitmap.width, bitmap.height, 192);
+      const pixels = canvas.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, canvas.width, canvas.height).data;
+      await measure([{ time: 0, pixels }], canvas.width, canvas.height, 0, 0);
+    } finally { bitmap.close(); }
+  } else {
+    const input = inputFor(file);
+    try {
+      const track = await input.getPrimaryVideoTrack();
+      if (!track) throw new Error('Video track missing.');
+      const factor = Math.min(1, 96 / Math.max(asset.width, asset.height));
+      const width = Math.max(1, Math.round(asset.width * factor)), height = Math.max(1, Math.round(asset.height * factor));
+      const sink = new CanvasSink(track, { width, height, fit: 'fill', poolSize: 1 });
+      const n = Math.max(1, Math.min(8, Math.ceil(asset.duration / 2)));
+      const span = Math.min(2, asset.duration);
+      for (let i = 0; i < n; i++) {
+        const start = n === 1 ? 0 : i * (asset.duration - span) / (n - 1), end = Math.min(asset.duration, start + span);
+        const count = Math.max(1, Math.ceil(span * 8));
+        const times = Array.from({ length: count }, (_, j) => asset.firstTimestamp + start + j * span / count);
+        const frames: QualityFrame[] = [];
+        for await (const frame of sink.canvasesAtTimestamps(times)) {
+          checkAbort(signal);
+          if (frame) frames.push({ time: Math.max(0, frame.timestamp - asset.firstTimestamp),
+            pixels: frame.canvas.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, width, height).data });
+        }
+        if (frames.length) await measure(frames, width, height, start, end);
+      }
+    } finally { input.dispose(); }
+  }
+  return result;
+}
+export async function sampleAsset(asset: Asset, file: File, count: number, signal?: AbortSignal, times?: number[], settings?: Settings): Promise<Sample[]> {
   checkAbort(signal);
   const samples: Sample[] = [];
-  const novelty: number[] = [];
-  let previousSignature: number[] | null = null;
   const collect = async (canvas: HTMLCanvasElement, time: number) => {
     const small = thumbnail(canvas, canvas.width, canvas.height, 64);
     const ctx = small.getContext('2d', { willReadFrequently: true })!;
     const pixels = ctx.getImageData(0, 0, small.width, small.height).data;
     const stats = await features<ReturnType<typeof imageFeatures>>('image', { pixels, width: small.width, height: small.height }, [pixels.buffer]);
-    novelty.push(previousSignature ? stats.signature.reduce((sum, v, i) => sum + Math.abs(v - (previousSignature![i] || 0)), 0) / Math.max(1, stats.signature.length) : 0);
-    previousSignature = stats.signature;
     samples.push({ time, image: canvas.toDataURL('image/jpeg', 0.72), quality: stats.quality });
   };
   if (asset.kind === 'photo') {
@@ -114,23 +155,24 @@ export async function sampleAsset(asset: Asset, file: File, count: number, signa
       if (!track) throw new Error('Video track missing.');
       const sink = new CanvasSink(track, { width: Math.min(768, asset.width), poolSize: 1 });
       const scanCount = times ? times.length : Math.min(24, Math.max(count * 3, Math.ceil(asset.duration / 3)));
-      const positions = (times ?? Array.from({ length: Math.max(2, scanCount) }, (_, i) =>
-        Math.min(asset.duration - 0.001, (i + 0.5) * asset.duration / Math.max(2, scanCount)))).sort((a, b) => a - b);
-      let i = 0;
+      const windows = settings ? qualityCandidates(asset, settings) : [];
+      const positions = (times ?? (windows.length ? windows.flatMap(w => Array.from({ length: Math.max(3, Math.ceil(scanCount / windows.length)) }, (_, i) =>
+        Math.min(asset.duration - .001, w.start + (i + .5) * (w.end - w.start) / Math.max(3, Math.ceil(scanCount / windows.length)))))
+        : Array.from({ length: Math.max(2, scanCount) }, (_, i) =>
+          Math.min(asset.duration - 0.001, (i + 0.5) * asset.duration / Math.max(2, scanCount))))).sort((a, b) => a - b);
       for await (const frame of sink.canvasesAtTimestamps(positions.map(t => t + asset.firstTimestamp))) {
         checkAbort(signal);
         if (frame) await collect(thumbnail(frame.canvas, frame.canvas.width, frame.canvas.height, 768), Math.max(0, frame.timestamp - asset.firstTimestamp));
-        i++;
       }
     } finally { input.dispose(); }
   }
   if (asset.kind === 'video' && !times && samples.length > count) {
-    // Pick sharp, visually distinct moments inside chronological coverage bins.
+    // Prefer clear samples within chronological bins; raw visual change can reward camera shake.
     return Array.from({ length: count }, (_, bin) => {
       const start = Math.floor(bin * samples.length / count), end = Math.floor((bin + 1) * samples.length / count);
       let best = start;
       for (let i = start + 1; i < end; i++)
-        if (samples[i].quality + novelty[i] * 0.8 > samples[best].quality + novelty[best] * 0.8) best = i;
+        if (samples[i].quality > samples[best].quality) best = i;
       return samples[best];
     });
   }

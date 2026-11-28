@@ -21,7 +21,8 @@ test('refresh retimes without AI, preserves locked shots, and cancellation retai
   await page.getByRole('button', { name: 'Edit shot 1', exact: true }).click();
   await page.getByRole('button', { name: 'Lock shot', exact: true }).click();
   await page.getByRole('button', { name: 'Refresh film', exact: true }).click();
-  await page.getByRole('button', { name: 'Retime existing edit', exact: true }).click();
+  await page.getByRole('button', { name: 'Apply updated settings', exact: true }).click();
+  await page.getByRole('button', { name: 'Apply settings', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Edit shot 4', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Project settings', exact: true }).click();
   await page.getByLabel('Target duration (seconds)', { exact: true }).fill('300');
@@ -42,6 +43,12 @@ test('production-size five-minute 1080p export benchmark uses only the tiny demo
   await page.getByLabel('Target duration (seconds)', { exact: true }).fill('300');
   await page.getByLabel('Resolution', { exact: true }).selectOption('1080');
   await page.getByRole('button', { name: 'Apply settings' }).click();
+  // Explicit manual still holds make this an encoding benchmark, independent of automatic editorial pacing caps.
+  for (let i = 2; i <= 4; i++) {
+    await page.getByRole('button', { name: 'Edit shot ' + i, exact: true }).click();
+    await page.getByLabel('Hold for (seconds)', { exact: true }).fill(i === 4 ? '96' : '100');
+    await page.getByRole('button', { name: 'Apply shot changes', exact: true }).click();
+  }
   await page.getByRole('button', { name: 'Finish film' }).click();
   const began = Date.now();
   await page.getByRole('button', { name: 'Render my film' }).click();

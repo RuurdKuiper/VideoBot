@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 const key = process.env.OPENAI_API_KEY;
+const automaticMusic = process.env.VIDEOBOT_AUTO_MUSIC === '1';
 if (!key) throw new Error('OPENAI_API_KEY is missing.');
 await fs.mkdir('artifacts', { recursive: true });
 const ledgerFile = 'artifacts/api-test-usage.json';
@@ -14,8 +15,20 @@ const names = await fs.readdir('namib');
 const photos = names.filter(n => /\.jpe?g$/i.test(n)).sort();
 const videoNames = names.filter(n => /\.(mov|mp4)$/i.test(n));
 const videos = (await Promise.all(videoNames.map(async name => ({ name, size: (await fs.stat(path.join('namib', name))).size })))).sort((a, b) => a.size - b.size);
-const files = [photos[Math.floor(photos.length / 5)], photos[Math.floor(photos.length / 2)], photos[Math.floor(photos.length * 4 / 5)],
-  ...videos.slice(0, 2).map(v => v.name)].filter(Boolean).map(n => path.resolve('namib', n));
+let photoFiles = [photos[Math.floor(photos.length / 5)], photos[Math.floor(photos.length / 2)], photos[Math.floor(photos.length * 4 / 5)]]
+  .filter(Boolean).map(n => path.resolve('namib', n));
+const photosWereDerivedFromVideo = photoFiles.length === 0 && videos.length > 0;
+if (photosWereDerivedFromVideo) {
+  const source = path.resolve('namib', videos[Math.min(1, videos.length - 1)].name);
+  const info = JSON.parse(execFileSync('ffprobe', ['-v', 'quiet', '-show_format', '-of', 'json', source], { encoding: 'utf8' }));
+  for (let i = 0; i < 3; i++) {
+    const file = path.resolve('artifacts/namibia-derived-still-' + i + '.jpg');
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-ss', String(Number(info.format.duration) * (.15 + i * .3)), '-i', source,
+      '-frames:v', '1', '-vf', 'scale=1280:-2', '-q:v', '3', file]);
+    photoFiles.push(file);
+  }
+}
+const files = [...photoFiles, ...videos.slice(0, 2).map(v => path.resolve('namib', v.name))];
 const musicNames = (await fs.readdir('music')).filter(n => /\.mp3$/i.test(n));
 const musicFile = musicNames.includes('travel-around.mp3') ? 'travel-around.mp3' : musicNames[0];
 const browser = await chromium.launch({ executablePath: process.env.BROWSER_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' });
@@ -57,9 +70,11 @@ try {
   await page.getByLabel('Target duration (seconds)', { exact: true }).fill('12');
   await page.getByLabel('AI allowance (US$)', { exact: true }).fill(String(allowance));
   await page.getByRole('button', { name: 'Apply settings' }).click();
-  await page.getByRole('button', { name: 'Music Find your rhythm' }).click();
-  await page.getByLabel('Upload music file').setInputFiles(path.resolve('music', musicFile));
-  await page.waitForFunction(() => !document.querySelector('.job-banner'), undefined, { timeout: 60000 });
+  if (!automaticMusic) {
+    await page.getByRole('button', { name: 'Music Find your rhythm' }).click();
+    await page.getByLabel('Upload music file').setInputFiles(path.resolve('music', musicFile));
+    await page.waitForFunction(() => !document.querySelector('.job-banner'), undefined, { timeout: 60000 });
+  }
   await page.getByRole('button', { name: 'Connect AI', exact: true }).click();
   // Never print the key or enable traces; sanitize all failure output below as well.
   await page.getByLabel('OpenAI API key', { exact: true }).fill(key).catch(() => fail('Could not enter the testing key.'));
@@ -90,6 +105,7 @@ try {
   const projectText = await fs.readFile(savedPath, 'utf8'), project = JSON.parse(projectText);
   if (projectText.includes(key)) fail('The project file contained the testing secret.');
   if (!project.shots[0]?.caption.toLowerCase().includes('namibia')) fail('Chat did not update the first caption.');
+  if (automaticMusic && (project.musicChosenByUser || !project.musicId || !project.musicReason)) fail('Automatic music selection did not produce an available choice and reason.');
   await page.screenshot({ path: 'artifacts/namibia-chat.png' });
   const movieInfo = JSON.parse(execFileSync('ffprobe', ['-v', 'quiet', '-show_streams', '-show_format', '-of', 'json', 'artifacts/namibia-small-test.mp4'], { encoding: 'utf8' }));
   await page.reload();
@@ -101,6 +117,10 @@ try {
     keyClearedOnReload: true, duration: movieInfo.format.duration,
     streams: movieInfo.streams.map(s => ({ type: s.codec_type, codec: s.codec_name, width: s.width, height: s.height })),
     actualTestUSD: actual, cumulativeTestUSD: priorSpent + actual, guardedRequests: guarded,
+    photosWereDerivedFromVideo, automaticMusic, musicId: project.musicId, musicReason: project.musicReason,
+    technicalFrames: project.assets.map(a => a.technical?.inspectedFrames || 0),
+    framingAssessments: project.assets.filter(a => a.analysis?.framing).length,
+    roles: project.shots.map(s => s.role),
     assetMetadata: project.assets.map(a => ({ kind: a.kind, duration: a.duration, width: a.width, height: a.height,
       dateSource: a.dateSource, rotation: a.rotation, hdr: a.hdr })) };
   await fs.writeFile('artifacts/real-media-report.json', JSON.stringify(report, null, 2));

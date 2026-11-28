@@ -18,8 +18,10 @@ actual user workflow.
 - Story, manual edits, chat, preview, and export share the same timeline model.
   Preserve source bounds, chronology, shot locks, explicit music choices, and
   separation of source timestamps from final soundtrack timestamps.
-- Refresh film must distinguish a cached story/pipeline refresh from local-only
-  soundtrack retiming. Changing music must not trigger AI reanalysis.
+- Refresh film distinguishes a cached story/pipeline refresh from Apply updated
+  settings: shape, resolution, captions, framing, audio and timing on the existing
+  selection without AI. Changing music must not trigger AI reanalysis. Preserve
+  usable ranges, protected actions, manual crops and explicit music choices.
 - Keep duration/quality settings in the header. Do not restore the bottom
   action/settings strip or left-sidebar footer removed at the user's request.
   Workspace cleanup and storage information belong in the Project settings dialog.

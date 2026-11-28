@@ -1,7 +1,7 @@
 # VideoBot project plan
 
 Created: 2026-11-28 (Europe/Amsterdam)  
-Status: Initial M0–M7 release complete. Media-removal follow-up implemented; editorial-quality improvements are prioritized below.  
+Status: Initial M0–M7 release and media removal complete. Editorial quality, protected timing, smart framing, automatic music, and expanded settings refresh pass local verification; deployment verification is pending.
 Source implementation: [video-bot-3000.ipynb](video-bot-3000.ipynb)
 
 This is the persistent implementation plan for VideoBot, the browser successor to VideoBot3000. Read this file before starting or resuming implementation. Maintain the milestone checklist and implementation log as work progresses. Preserve the agreed product decisions unless the user changes them or implementation evidence requires revisiting a decision.
@@ -411,7 +411,7 @@ Reviewed on 2026-11-28 using [Video_Production_and_Editing_Field_Guide.md](Video
 - [x] Pass cached visual quality, source dimensions, output dimensions/fit, and observation limits to the story planner. Prefer clearer equivalent takes while preserving explicit must-use/locked choices.
 - [x] Keep sparse visual quality distinct from unmeasured temporal stability. Do not claim this patch implements a full technical-quality filter.
 
-### Prioritized editorial roadmap — not implemented yet
+### Editorial follow-up — requirements and delivery checklist
 
 | Phase | Required change | Completion evidence |
 | --- | --- | --- |
@@ -420,7 +420,22 @@ Reviewed on 2026-11-28 using [Video_Production_and_Editing_Field_Guide.md](Video
 | E3: deliberate visual storytelling | Add story roles, shot-scale/subject variety, supported opening/payoff sequences, and pacing preferences by role/style. Keep chronology and verified reactions. | Same-assets comparison shows less repetition, readable actions, a supported opening/ending, and useful pacing variation. |
 | E4: sound, framing, and editorial review | Select ambient moments; eventually support independent audio segments/J/L-cuts, safe reframing, adjacent-shot matching, and a bounded review pass. | Validated crops/sync and observed improvement in muted/with-sound review, with unassessed dimensions stated explicitly. |
 
-Suggested next implementation: E1 and E2 together. Better quality labels will not reliably improve the final film while the timing solver can extend outside their assessed ranges.
+E1 and E2 are implemented together so quality screening survives timing. Current delivery checklist:
+
+- [x] Cached local quality scans: up to eight two-second sequences per video at about eight frames/second; relative clarity, extreme exposure and estimated image motion with confidence. Low-texture/unreliable observations remain unknown.
+- [x] Output-aware enlargement including crop; Balanced/Strict/Include more preferences and must-use overrides. Quality-ranked chronological local selection; remove the novelty reward that could favor shake.
+- [x] Persist usable ranges, candidate IDs, roles/scales and optional protected action endpoints. Enforce in planning, music/settings/chat retiming, manual edits, project files and export. Keep locked trims exact across frame-rate changes and retain other uses of that video.
+- [x] Limit automatic photo holds; return a shorter purposeful film rather than padding or expanding into rejected footage. Explicit manual holds remain available.
+- [x] Compact editing rules from this guide go to analysis, story and chat. Story roles, observed framing variety, honest chronological opening/closing, action readability, and cinematic/energetic/reflective style.
+- [x] Story AI selects a track and rationale from the actual available catalog. Local fallback and Choose for me use mood, style, energy, tempo and duration; manual/original-sound choices persist.
+- [x] Smart framing: subject-region evidence supports opposite-orientation crops with margin; wide/uncertain compositions retain the full image. Static focal centers and manual overrides persist; preview/export use shared coordinates. Full-image photo motion preserves fitted bounds.
+- [x] Replace Just retime with Apply updated settings: open settings for format, resolution, captions, framing, audio, duration and music timing on the existing selection without AI. Preview, then render a new download.
+- [x] Complete browser/live small-media checks and document measurements: 51 unit tests, 14 default browser tests, the separate five-minute encoding benchmark, actual rendered crop/codec/audio checks, and a guarded small Namibia AI workflow. Total API testing approximately US$0.0271.
+- [ ] Publish the follow-up and verify the hosted settings, quality-worker, framing, music, removal and export flow.
+- [ ] Human same-assets editorial preference comparison; passing constraint tests alone does not prove consistently more engaging films.
+- [ ] E4 remaining: independent audio/J/L-cuts, color matching, optional stabilization and a separate bounded assembled-film review. Story generation includes a compact self-check, not a separate video-review call.
+
+Existing v3 AI analyses remain reusable to avoid automatic paid reanalysis. They lack subject-region evidence, so smart framing keeps the full composition until explicitly reanalyzed. New paid analyses use the v4 editorial schema; local technical caches are independent of AI calls.
 
 Cost approach: free/local metadata and temporal scans, inexpensive AI on informative candidate windows, reusable cached analyses, stronger-model story planning, and optional review within the existing allowance. Use a few test images/clips and same-input preference comparisons; no full-trip paid reanalysis.
 

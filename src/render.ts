@@ -3,6 +3,7 @@ import { AudioBufferSource, BufferTarget, CanvasSink, CanvasSource, Mp4OutputFor
 import { dimensions, totalDuration, type Asset, type Project, type Settings, type Shot, type Track } from './domain';
 import { inputFor, checkAbort, loadPhoto } from './media';
 import { decodeAudio, mixAudioChunk, trackBlob } from './audio';
+import { imagePlacement } from './framing';
 
 export function paintFrame(ctx: CanvasRenderingContext2D, image: CanvasImageSource, imageWidth: number, imageHeight: number,
   shot: Shot, asset: Asset, time: number, settings: Settings, total: number) {
@@ -10,17 +11,15 @@ export function paintFrame(ctx: CanvasRenderingContext2D, image: CanvasImageSour
   ctx.save(); ctx.clearRect(0, 0, width, height); ctx.fillStyle = '#101719'; ctx.fillRect(0, 0, width, height);
   const local = Math.max(0, Math.min(1, (time - shot.timelineStart) / shot.duration));
   const cover = Math.max(width / imageWidth, height / imageHeight);
-  const contain = Math.min(width / imageWidth, height / imageHeight);
   if (shot.fit === 'blur') {
     ctx.save(); ctx.filter = 'blur(' + Math.max(12, width / 45) + 'px)';
     const bw = imageWidth * cover * 1.15, bh = imageHeight * cover * 1.15;
     ctx.drawImage(image, (width - bw) / 2, (height - bh) / 2, bw, bh);
     ctx.restore(); ctx.fillStyle = '#0007'; ctx.fillRect(0, 0, width, height);
   }
-  const zoom = asset.kind === 'photo' && shot.motion ? 1 + local * 0.045 : 1;
-  const scale = (shot.fit === 'cover' ? cover : contain) * zoom;
-  const dw = imageWidth * scale, dh = imageHeight * scale;
-  ctx.drawImage(image, (width - dw) / 2, (height - dh) / 2, dw, dh);
+  const zoom = asset.kind === 'photo' && shot.motion ? (shot.fit === 'cover' ? 1 : .955) + local * .045 : 1;
+  const placement = imagePlacement(width, height, imageWidth, imageHeight, shot, zoom);
+  ctx.drawImage(image, placement.x, placement.y, placement.width, placement.height);
   if (settings.captions && shot.caption) {
     const fontSize = Math.max(16, Math.round(Math.min(width, height) * 0.035));
     ctx.font = '500 ' + fontSize + 'px system-ui, sans-serif'; ctx.textAlign = 'center';

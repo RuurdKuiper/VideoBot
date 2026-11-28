@@ -2,17 +2,18 @@ import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { Clapperboard, FolderPlus, ScanEye, BookOpen, Music2, SlidersHorizontal, Download, Sparkles, ShieldCheck,
   KeyRound, Check, Upload, Image as ImageIcon, Film, X, Undo2, Save, MessageCircle, Plus, Lock, CheckCircle2,
   HardDrive, Settings2, LoaderCircle, Play, Pause, RefreshCw, AlertCircle, ChevronRight, FolderOpen, Trash2 } from 'lucide-react';
-import { AnalysisSchema, SettingsSchema, TrackSchema, assetTime, captureSnapshot, defaults, dimensions, formatTime, money,
+import { TrackSchema, assetTime, captureSnapshot, defaults, dimensions, formatTime, money,
   newProject, revise, spent, stages, totalDuration, uid, undo, type Asset, type Project, type Settings, type Shot, type Stage, type Track } from './domain';
-import { analysisCache, clearLocalData, downloadBlob, exportProject, loadProject, readProject, saveProject, storageInfo } from './storage';
-import { fingerprint, inspectFile, isMedia, sampleAsset, checkAbort } from './media';
-import { analyzeAsset, analysisKey, applyEdit, chatEdit, estimateAnalysis, OpenAIClient, planStory } from './openai';
-import { chronological, localStory, makeTimeline, musicBeats, recommendTracks, reflow, validateTimeline } from './timeline';
+import { analysisCache, technicalCache, clearLocalData, downloadBlob, exportProject, loadProject, readProject, saveProject, storageInfo } from './storage';
+import { assessAsset, fingerprint, inspectFile, isMedia, sampleAsset, checkAbort } from './media';
+import { analyzeAsset, analysisKey, legacyAnalysisKey, applyEdit, chatEdit, estimateAnalysis, OpenAIClient, planStory } from './openai';
+import { chronological, localStory, makeTimeline, musicBeats, musicReason, recommendTracks, reflow, validateTimeline } from './timeline';
 import { inspectMusic, setBeatGrid } from './audio';
 import { exportVideo } from './render';
 import { Preview } from './Preview';
 import { MusicPreview } from './MusicPreview';
-import { removeAsset } from './project';
+import { applyProjectSettings, removeAsset, retimeExistingEdit, selectSoundtrack } from './project';
+import { qualityCandidates, qualityDecision } from './quality';
 import { AssetDialog, Field, Modal, SettingsDialog, ShotInspector } from './Controls';
 
 const stageInfo = {
@@ -32,6 +33,7 @@ export default function App() {
   const [key, setKey] = useState(''), [keyDialog, setKeyDialog] = useState(false), [settingsDialog, setSettingsDialog] = useState(false);
   const [models, setModels] = useState<string[]>([]), [keyStatus, setKeyStatus] = useState('');
   const [refreshDialog, setRefreshDialog] = useState(false), [forceAnalysis, setForceAnalysis] = useState(false);
+  const [settingsRefresh, setSettingsRefresh] = useState(false);
   const [job, setJob] = useState<Job | null>(null), controller = useRef<AbortController | null>(null);
   const [notice, setNotice] = useState(''), [saveStatus, setSaveStatus] = useState('Saved on this device');
   const [filter, setFilter] = useState('all'), [selectedAsset, setSelectedAsset] = useState<string | null>(null);
@@ -134,22 +136,51 @@ export default function App() {
       }));
       commit({ ...current.current, name: 'A little further', brief: 'A warm, unhurried trip through open landscapes.', settings: { ...defaults, duration: 20, resolution: 720 } });
       await importFiles(list, signal);
-      buildLocal();
+      await createLocalDraft(signal);
       notify('Sample trip ready. This is a local draft; AI analysis is available when you connect a key.');
     }, 'Opening a sample trip');
   }
-  function buildLocal() {
+  async function assessQualityAll(signal: AbortSignal) {
+    const candidates = current.current.assets.filter(a => a.included && a.status === 'ready');
+    for (let i = 0; i < candidates.length; i++) {
+      checkAbort(signal);
+      const asset = candidates[i];
+      if (!asset.technical) {
+        const cached = await technicalCache(asset.id), file = fileRef.current.get(asset.id);
+        const technical = cached ?? (file ? await assessAsset(asset, file, signal) : undefined);
+        if (technical) {
+          if (!cached) await technicalCache(asset.id, technical);
+          mutate(p => ({ ...p, assets: p.assets.map(a => a.id === asset.id ? { ...a, technical } : a) }));
+        }
+      }
+      setJob({ label: 'Checking capture quality locally · ' + (i + 1) + ' of ' + candidates.length, fraction: (i + 1) / candidates.length });
+    }
+  }
+  const musicPreferences = (p: Project) => ({ style: p.settings.editStyle, duration: p.settings.duration });
+  function selectAutomaticMusic(p: Project, story: NonNullable<Project['story']>) {
+    return selectSoundtrack(p, story, allTracks());
+  }
+  async function createLocalDraft(signal: AbortSignal) {
+    await assessQualityAll(signal);
     const p = current.current, story = localStory(p);
-    const chosen = p.musicChosenByUser ? allTracks().find(t => t.id === p.musicId) : recommendTracks(allTracks(), story.mood)[0];
-    const draft = { ...p, story, musicId: p.musicChosenByUser ? p.musicId : chosen?.id ?? null };
+    const { chosen, ...music } = selectAutomaticMusic(p, story), draft = { ...p, story, ...music };
     const result = makeTimeline(draft, story.shots, chosen);
-    commit(revise(p, { story, musicId: draft.musicId, shots: result.shots }, 'Local draft'));
+    commit(revise(p, { story, ...music, shots: result.shots }, 'Local draft'));
     setStage('edit'); invalidateOutput(); if (result.notices.length) notify(result.notices.join(' '));
   }
+  const buildLocal = () => { void run(createLocalDraft, 'Making a local draft'); };
   async function refineAsset(asset: Asset, api: OpenAIClient, signal: AbortSignal) {
     const file = fileRef.current.get(asset.id); if (!file) throw new Error('Relink this source file first.');
-    const h = asset.analysis?.highlights.slice().sort((a, b) => b.score - a.score)[0];
-    const start = h ? Math.max(0, h.start - 1) : 0, end = h ? Math.min(asset.duration, h.end + 1) : asset.duration;
+    if (!asset.technical) {
+      const technical = await assessAsset(asset, file, signal); await technicalCache(asset.id, technical);
+      asset = { ...asset, technical };
+      mutate(p => ({ ...p, assets: p.assets.map(a => a.id === asset.id ? asset : a) }));
+    }
+    const candidates = qualityCandidates(asset, current.current.settings);
+    const w = candidates.sort((a, b) => b.score - a.score)[0];
+    if (!w) throw new Error('No eligible moment at these quality settings. Mark the source must-use or choose Include more to inspect it.');
+    const h = asset.analysis?.highlights.filter(h => h.start >= w.start && h.end <= w.end).sort((a, b) => b.score - a.score)[0];
+    const start = h ? Math.max(w.start, h.start - .5) : w.start, end = h ? Math.min(w.end, h.end + .5) : w.end;
     const times = Array.from({ length: 5 }, (_, i) => Math.min(asset.duration - 0.001, start + (i + 0.5) * (end - start) / 5));
     const samples = await sampleAsset(asset, file, 5, signal, times);
     const analysis = await analyzeAsset(api, asset, samples, current.current.settings, signal, asset.analysis);
@@ -161,19 +192,24 @@ export default function App() {
     const candidates = current.current.assets.filter(a => a.included && a.status === 'ready');
     if (!candidates.length) throw new Error('Import some media first.');
     setStage('analysis');
+    await assessQualityAll(signal);
     const api = client(); let index = 0, complete = 0, failure: unknown = null;
     const worker = async () => {
       while (index < candidates.length && !failure) {
-        const asset = candidates[index++];
+        const candidate = candidates[index++];
+        const asset = current.current.assets.find(a => a.id === candidate.id)!;
         try {
           checkAbort(signal);
+          if (!qualityCandidates(asset, current.current.settings).length) { complete++; continue; }
           const cacheKey = analysisKey(asset, current.current.settings);
-          const cached = force ? undefined : asset.analysis?.key === cacheKey ? asset.analysis : await analysisCache(cacheKey);
+          const legacyKey = legacyAnalysisKey(asset, current.current.settings);
+          const cached = force ? undefined : [cacheKey, legacyKey].includes(asset.analysis?.key ?? '') ? asset.analysis
+            : await analysisCache(cacheKey) ?? await analysisCache(legacyKey);
           if (cached) mutate(p => ({ ...p, assets: p.assets.map(a => a.id === asset.id ? { ...a, analysis: cached } : a) }));
           else {
             const file = fileRef.current.get(asset.id);
             if (!file) throw new Error('Relink your source files before analyzing.');
-            const samples = await sampleAsset(asset, file, current.current.settings.samples, signal);
+            const samples = await sampleAsset(asset, file, current.current.settings.samples, signal, undefined, current.current.settings);
             const analysis = await analyzeAsset(api, asset, samples, current.current.settings, signal);
             await analysisCache(cacheKey, analysis);
             mutate(p => ({ ...p, assets: p.assets.map(a => a.id === asset.id ? { ...a, samples, analysis } : a) }));
@@ -195,11 +231,11 @@ export default function App() {
       await refineAsset(asset, api, signal);
     }
     setStage('story'); setJob({ label: 'Finding the story in your trip', fraction: 0.25 });
-    const p = current.current, story = await planStory(api, p, signal);
-    const chosen = p.musicChosenByUser ? allTracks().find(t => t.id === p.musicId) : recommendTracks(allTracks(), story.mood)[0];
-    const draft = { ...current.current, story, musicId: p.musicChosenByUser ? p.musicId : chosen?.id ?? null };
+    const p = current.current, story = await planStory(api, p, signal, allTracks());
+    const { chosen, ...music } = selectAutomaticMusic(p, story);
+    const draft = { ...current.current, story, ...music };
     const result = makeTimeline(draft, story.shots, chosen);
-    commit(revise(current.current, { story, musicId: draft.musicId, shots: result.shots }, 'AI story'));
+    commit(revise(current.current, { story, ...music, shots: result.shots }, 'AI story'));
     invalidateOutput(); if (result.notices.length) notify(result.notices.join(' '));
   }
   async function renderFilm(signal: AbortSignal, destination?: FileSystemFileHandle) {
@@ -260,28 +296,24 @@ export default function App() {
     if (errors.length) return notify(errors.join(' '));
     commit(revise(p, { shots }, 'Manual shot edit')); invalidateOutput();
   }
-  function chooseMusic(id: string | null, offset = current.current.musicOffset) {
+  function chooseMusic(id: string | null, offset = current.current.musicOffset, automatic = false) {
     try {
-      const p = current.current, draft = { ...p, musicId: id, musicOffset: offset, musicChosenByUser: true };
-      const proposals = p.shots.map(s => ({ assetId: s.assetId, start: s.sourceIn, end: s.sourceOut, duration: s.duration, caption: s.caption, reason: s.reason }));
-      const shots = p.shots.length ? makeTimeline({ ...draft, settings: { ...draft.settings, duration: totalDuration(p.shots) } }, proposals, allTracks().find(t => t.id === id)).shots : [];
-      commit(revise(p, { musicId: id, musicOffset: offset, musicChosenByUser: true, shots }, 'Music and timing')); invalidateOutput();
+      const p = current.current, chosen = allTracks().find(t => t.id === id);
+      const reason = automatic && chosen ? musicReason(chosen, p.story?.mood ?? 'uplifting', p.settings)
+        : id ? 'Your selected soundtrack.' : 'Your choice: original sound only.';
+      const draft = { ...p, musicId: id, musicOffset: offset, musicChosenByUser: !automatic, musicReason: reason };
+      const result = retimeExistingEdit(draft, chosen);
+      commit(revise(p, { musicId: id, musicOffset: offset, musicChosenByUser: !automatic, musicReason: reason, shots: result.shots }, 'Music and timing')); invalidateOutput();
+      if (result.notices.length) notify(result.notices.join(' '));
     } catch (error) { notify((error as Error).message); }
   }
   function saveSettings(settings: Settings) {
     try {
-      const safe = SettingsSchema.parse(settings);
-      if (safe.duration > safe.maxDuration) throw new Error('Target duration must fit within the configured ceiling.');
-      const p = current.current;
-      const timingChanged = safe.duration !== p.settings.duration || safe.chronological !== p.settings.chronological || safe.fps !== p.settings.fps;
-      const draft = { ...p, settings: safe };
-      let shots = p.shots.map(s => s.locked ? s : { ...s,
-        fit: safe.fit !== p.settings.fit ? safe.fit : s.fit,
-        motion: safe.motion !== p.settings.motion ? safe.motion : s.motion,
-        volume: safe.originalVolume !== p.settings.originalVolume ? safe.originalVolume : s.volume });
-      if (timingChanged && shots.length) shots = makeTimeline(draft, shots.map(s => ({ assetId: s.assetId, start: s.sourceIn, end: s.sourceOut,
-        duration: s.duration, caption: s.caption, reason: s.reason })), track).shots;
-      commit(revise(p, { settings: safe, shots }, 'Project settings')); setSettingsDialog(false); invalidateOutput();
+      const result = applyProjectSettings(current.current, settings, track, settingsRefresh);
+      commit(result.project); setSettingsDialog(false); invalidateOutput();
+      if (settingsRefresh) { setStage('edit'); notify(['Settings applied to the existing edit. Render your film to download the updated version.', ...result.notices].join(' ')); }
+      else if (result.notices.length) notify(result.notices.join(' '));
+      setSettingsRefresh(false);
     } catch (error) { notify(error instanceof Error ? error.message : 'Check your settings.'); }
   }
   async function sendChat(text = message) {
@@ -363,7 +395,8 @@ export default function App() {
               <button className={'include-toggle ' + (a.included ? 'included' : '')} aria-label={(a.included ? 'Exclude ' : 'Include ') + a.name} disabled={!!job || a.status !== 'ready'} onClick={() => saveAsset({ ...a, included: !a.included })}>{a.included && <Check size={14}/>}</button>
               <button className="media-remove" aria-label={'Remove ' + a.name + ' from project'} title="Remove from project; keep the original file" disabled={!!job}
                 onClick={() => removeMediaAsset(a.id)}><X size={14}/></button>
-              <div className="media-meta"><strong title={a.name}>{a.analysis?.tags.slice(0, 2).join(' · ') || a.name}</strong><span>{a.captureDate ? new Date(a.captureDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : 'Date unknown'}{a.dateSource === 'file' ? ' · approximate' : ''}</span></div>
+              <div className="media-meta"><strong title={a.name}>{a.analysis?.tags.slice(0, 2).join(' · ') || a.name}</strong><span>{a.captureDate ? new Date(a.captureDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : 'Date unknown'}{a.dateSource === 'file' ? ' · approximate' : ''}</span>
+                {a.technical && <span className={'quality-label ' + (!qualityCandidates(a, project.settings).length ? 'concern' : '')}>{qualityCandidates(a, project.settings).length ? 'Capture quality checked' : 'Review capture quality'}</span>}</div>
             </article>)}</div>
           </>}
           <div className="privacy-note"><ShieldCheck size={17}/><span>Originals stay on your device. Selected image samples go to OpenAI when you use AI.</span></div>
@@ -373,10 +406,12 @@ export default function App() {
           <div className="page-heading"><div><span className="eyebrow">LESS SCROLLING. MORE GOOD MOMENTS.</span><h1>See the story taking shape.</h1><p>VideoBot looks for scenes, details, and moments worth keeping.</p></div>
             <button className="button primary" disabled={!!job || !ready.length} onClick={() => void run(analyzeAll, 'Starting media analysis')}><ScanEye size={17}/>{analyzed ? 'Continue analysis' : 'Analyze media'}</button></div>
           <div className="stats-grid"><div><span className="eyebrow">READY TO EXPLORE</span><strong>{ready.length}<small>memories</small></strong></div><div><span className="eyebrow">ALREADY UNDERSTOOD</span><strong>{analyzed}<small>cached analyses</small></strong></div><div><span className="eyebrow">ESTIMATE, INCLUDING STORY</span><strong>{money(estimateAnalysis(project))}<small>before cache savings</small></strong></div></div>
-          <p className="muted">Photos are resized; videos use timestamped samples and a closer pass on promising moments. Sampling can miss brief events. Mark the moments you want to keep.</p>
+          <p className="muted">Free local checks look for usable capture windows before AI sees selected images. Short adjacent-frame sequences estimate image motion; sparse stills cannot establish shake. Sampling can miss brief events. Mark favorites must-use.</p>
+          <button className="text-button" disabled={!!job || !ready.length} onClick={() => void run(assessQualityAll, 'Checking capture quality locally')}>Check quality without AI</button>
           <div className="analysis-list">{ready.map(a => <button className="analysis-card" key={a.id} onClick={() => setSelectedAsset(a.id)}>
             <img src={a.thumbnail} alt=""/><div><div className="section-heading"><h3>{a.analysis?.tags.slice(0, 3).join(' · ') || a.name}</h3><span className={'pill ' + (a.analysis ? 'green' : '')}>{a.analysis ? 'Analyzed' : 'Waiting'}</span></div>
-              <p>{a.analysis?.summary || 'Ready for a closer look.'}</p>{a.analysis && <small>{a.analysis.mood} · {a.analysis.highlights.length} suggested moments{a.analysis.refined ? ' · refined' : ''}</small>}</div>
+              <p>{a.analysis?.summary || 'Ready for a closer look.'}</p>{a.analysis && <small>{a.analysis.mood} · {a.analysis.highlights.length} suggested moments{a.analysis.refined ? ' · refined' : ''}</small>}
+              {a.technical && <small className="quality-label">{qualityCandidates(a, project.settings).length ? qualityCandidates(a, project.settings).length + ' eligible source ranges' : 'Below your quality preference'} · {qualityDecision(a, a.technical.windows[0], project.settings).reasons.join(' · ') || 'No strong capture concern detected'}</small>}</div>
           </button>)}</div>
           {!ready.length && <Empty icon={<ScanEye/>} title="Your moments come first." text="Import photos and videos to discover what belongs in your film." action={() => setStage('import')} label="Import media"/>}
         </>}
@@ -389,7 +424,9 @@ export default function App() {
         </>}
         {stage === 'music' && <>
           <div className="page-heading"><div><span className="eyebrow">SOME MEMORIES HAVE A SOUNDTRACK</span><h1>Find your film’s rhythm.</h1><p>Set the mood. We’ll fit the moments to the music.</p></div><button className="button secondary" disabled={!!job} onClick={() => musicInput.current?.click()}><Upload size={17}/>Upload music</button></div>
-          <div className="music-grid">{recommendTracks(tracks, project.story?.mood || 'uplifting').map((t, i) => <article className={'music-card ' + (t.id === project.musicId ? 'selected' : '')} key={t.id}>
+          <div className="music-recommendation"><div><strong>{project.musicChosenByUser ? 'Your soundtrack choice' : 'Automatic soundtrack selection'}</strong><p>{project.musicReason || 'VideoBot can choose from this library using your story’s mood, style, tempo, and film length.'}</p></div>
+            <button className="button secondary" disabled={!!job || !tracks.length} onClick={() => { const chosen = recommendTracks(allTracks(), current.current.story?.mood || 'uplifting', musicPreferences(current.current))[0]; if (chosen) chooseMusic(chosen.id, 0, true); }}><Sparkles size={16}/>Choose for me</button></div>
+          <div className="music-grid">{recommendTracks(tracks, project.story?.mood || 'uplifting', musicPreferences(project)).map((t, i) => <article className={'music-card ' + (t.id === project.musicId ? 'selected' : '')} key={t.id}>
             <div className={'album-art art-' + (i % 3)}><Music2 size={38}/><span>{t.uploaded ? 'YOUR SOUNDTRACK' : t.artist === 'VideoBot' ? 'VIDEOBOT ORIGINALS' : 'THE TRAVEL COLLECTION'}</span></div>
             <div className="music-info"><div className="section-heading"><h3>{t.title}</h3>{t.id === project.musicId && <CheckCircle2 size={19}/>}</div>
               <p>{t.moods.slice(0, 3).join(' · ')}</p><div className="pill-row"><span className="pill">{t.bpm} BPM</span><span className="pill">{formatTime(t.duration)}</span><span className="pill">{t.license}</span></div>
@@ -420,7 +457,7 @@ export default function App() {
                 <img src={a.thumbnail} alt=""/><span>{i + 1}{s.locked && <Lock size={11}/>}</span><small>{s.duration.toFixed(1)}s</small>
               </button>;
             })}</div><Waveform track={track} duration={duration} offset={project.musicOffset}/></>}
-          {shot && <ShotInspector shot={shot} asset={project.assets.find(a => a.id === shot.assetId)!} save={saveShot} disabled={!!job}
+          {shot && <ShotInspector shot={shot} asset={project.assets.find(a => a.id === shot.assetId)!} settings={project.settings} save={saveShot} disabled={!!job}
             unlock={() => { mutate(p => revise(p, { shots: p.shots.map(s => s.id === shot.id ? { ...s, locked: !s.locked } : s) }, 'Shot lock')); }}
             remove={() => { mutate(p => revise(p, { shots: reflow(p.shots.filter(s => s.id !== shot.id)) }, 'Remove shot')); setSelectedShot(null); invalidateOutput(); }}/>}
           {!project.shots.length && <Empty icon={<Film/>} title="Your first cut is waiting." text="Create a story or a quick local draft to start shaping your film." action={buildLocal} label="Create a local draft" disabled={!!job || !ready.length}/>}
@@ -463,10 +500,10 @@ export default function App() {
       <footer><button className="button secondary" disabled={!key} onClick={() => void client().models().then(ids => { setModels(ids); setKeyStatus('Key verified. Your account can access ' + ids.length + ' GPT models.'); }).catch(e => setKeyStatus(e.message))}>Check connection</button>
         <button className="button primary" onClick={() => setKeyDialog(false)}>{key ? 'Use this key' : 'Continue without AI'}</button></footer>
     </Modal>}
-    {settingsDialog && <SettingsDialog value={project.settings} save={saveSettings} close={() => setSettingsDialog(false)}
+    {settingsDialog && <SettingsDialog value={project.settings} save={saveSettings} close={() => { setSettingsDialog(false); setSettingsRefresh(false); }}
       storageLabel={storage} clearWorkspace={() => {
         if (!window.confirm('Clear the locally saved project, analysis cache, and uploaded music? Original media files are untouched.')) return;
-        setSettingsDialog(false);
+        setSettingsDialog(false); setSettingsRefresh(false);
         void run(async () => { await clearLocalData(); commit(newProject()); syncFiles(new Map()); invalidateOutput(); setKey(''); setStage('import'); setStorage(''); }, 'Clearing local workspace');
       }}/>}
     {refreshDialog && <Modal title="Refresh your film" close={() => setRefreshDialog(false)}>
@@ -474,11 +511,11 @@ export default function App() {
       <div className="refresh-option"><h3>Update story & render</h3><p>Analyze new or changed media, reuse completed analyses, write a fresh story, and render the result. Uses your remaining AI allowance.</p>
         <label className="check-label"><input type="checkbox" checked={forceAnalysis} onChange={e => setForceAnalysis(e.target.checked)}/>Also reanalyze existing media</label>
         <button className="button primary" onClick={() => { setRefreshDialog(false); void automatic(forceAnalysis); }}><Sparkles size={16}/>Update story & render</button></div>
-      <div className="refresh-option"><h3>Just retime the edit</h3><p>Keep the same shots, captions, framing, and overall length. Adjust unlocked cuts to the current soundtrack. No AI credits.</p>
-        <button className="button secondary" disabled={!project.shots.length} onClick={() => { setRefreshDialog(false); chooseMusic(current.current.musicId); setStage('edit'); }}><Music2 size={16}/>Retime existing edit</button></div>
-      <p className="muted small-text">Selecting a different track in Music already retimes the edit automatically. Download a project backup or use Undo to return to an earlier version.</p>
+      <div className="refresh-option"><h3>Apply updated settings</h3><p>Keep your shot selection and story. Update landscape/portrait, resolution, captions, smart framing, audio, and duration, and adjust unlocked cuts to the current music. No AI credits.</p>
+        <button className="button secondary" disabled={!project.shots.length} onClick={() => { setRefreshDialog(false); setSettingsRefresh(true); setSettingsDialog(true); }}><Settings2 size={16}/>Apply updated settings</button></div>
+      <p className="muted small-text">Preview the changes, then render a new download. Choosing a track in Music already updates timing. Use Update story & render when you want new footage or a different storyboard. Undo restores an earlier edit.</p>
     </Modal>}
-    {asset && <AssetDialog asset={asset} linked={files.has(asset.id)} close={() => setSelectedAsset(null)} save={saveAsset} disabled={!!job}
+    {asset && <AssetDialog asset={asset} settings={project.settings} linked={files.has(asset.id)} close={() => setSelectedAsset(null)} save={saveAsset} disabled={!!job}
       refine={() => { setSelectedAsset(null); if (!key) setKeyDialog(true); else void run(signal => refineAsset(asset, client(), signal), 'Inspecting highlights'); }}/>}
   </div>;
 }

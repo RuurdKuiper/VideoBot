@@ -134,6 +134,7 @@ test('rotation, VFR, silent and source-audio videos export with correct duration
   await page.getByRole('button', { name: 'Project settings', exact: true }).click();
   await page.getByLabel('Target duration (seconds)', { exact: true }).fill('12');
   await page.getByLabel('Average shot length (seconds)', { exact: true }).fill('3');
+  await page.getByLabel('Capture quality', { exact: true }).selectOption('inclusive');
   await page.getByLabel('Resolution', { exact: true }).selectOption('480');
   await page.getByRole('button', { name: 'Apply settings' }).click();
   await page.getByRole('button', { name: 'Music Find your rhythm' }).click();

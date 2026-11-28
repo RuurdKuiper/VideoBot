@@ -1,7 +1,7 @@
 let worker: Worker | null = null;
 let serial = 0;
 const pending = new Map<number, { resolve: (result: any) => void; reject: (error: Error) => void }>();
-export function features<T>(type: 'image' | 'audio', data: object, transfer: Transferable[] = []): Promise<T> {
+export function features<T>(type: 'image' | 'audio' | 'quality', data: object, transfer: Transferable[] = []): Promise<T> {
   if (!worker) {
     worker = new Worker(new URL('./features.worker.ts', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {

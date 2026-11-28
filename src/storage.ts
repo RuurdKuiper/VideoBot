@@ -1,5 +1,5 @@
 import { openDB } from 'idb';
-import { ProjectSchema, type Analysis, type Project } from './domain';
+import { ProjectSchema, TechnicalQualitySchema, type Analysis, type Project, type TechnicalQuality } from './domain';
 import { validateTimeline } from './timeline';
 
 const database = () => openDB('videobot', 1, { upgrade(db) {
@@ -18,6 +18,14 @@ export async function analysisCache(key: string, value?: Analysis): Promise<Anal
   const db = await database();
   if (value) await db.put('analysis', value, key);
   const result = value ?? await db.get('analysis', key); db.close(); return result;
+}
+export async function technicalCache(id: string, value?: TechnicalQuality): Promise<TechnicalQuality | undefined> {
+  const db = await database(), key = 'technical-v1:' + id;
+  try {
+    if (value) await db.put('analysis', TechnicalQualitySchema.parse(value), key);
+    const result = value ?? await db.get('analysis', key);
+    return result ? TechnicalQualitySchema.parse(result) : undefined;
+  } finally { db.close(); }
 }
 export async function musicFile(id: string, file?: File): Promise<File | undefined> {
   const db = await database();

@@ -23,6 +23,12 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Ensure FFmpeg for synthetic quality checks
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install --no-install-recommends -y ffmpeg
+          fi
       - run: npm test
       - run: npm run build
         env:
