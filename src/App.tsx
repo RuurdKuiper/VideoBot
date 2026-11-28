@@ -334,6 +334,11 @@ export default function App() {
   const shot = project.shots.find(s => s.id === selectedShot);
   const orderedAssets = chronological(project.assets).filter(a => filter === 'all' || a.kind === filter);
   const activeIndex = stages.indexOf(stage);
+  const creativeBrief = <div className={'project-brief' + (project.assets.length ? ' loaded' : '')}>
+    <div><span className="eyebrow">THE FEEL OF YOUR FILM</span><h3>What should we remember?</h3></div>
+    <textarea aria-label="Creative brief" rows={2} placeholder="A warm, adventurous film about our Namibia trip. More wildlife, fewer hotel shots…"
+      value={project.brief} disabled={!!job} onChange={e => mutate(p => ({ ...p, brief: e.target.value }))}/>
+  </div>;
 
   return <div className="app-shell">
     <aside className="sidebar">
@@ -386,6 +391,7 @@ export default function App() {
           </div> : <>
             <div className="collection-toolbar"><div className="filter-tabs">{['all', 'photo', 'video'].map(f => <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>{f === 'all' ? 'All memories' : f === 'photo' ? 'Photos' : 'Videos'}<span>{f === 'all' ? project.assets.length : project.assets.filter(a => a.kind === f).length}</span></button>)}</div>
               <span className="muted small-text">{ready.length} included · {project.settings.chronological ? 'Capture-date order' : 'Creative order'}</span></div>
+            {creativeBrief}
             <div className="media-grid">{orderedAssets.map(a => <article className={'media-card ' + (!a.included ? 'excluded' : '')} key={a.id}>
               <button className="media-image" aria-label={'Inspect ' + a.name} onClick={() => setSelectedAsset(a.id)}>
                 {a.thumbnail ? <img src={a.thumbnail} alt={a.analysis?.summary || a.name} loading="lazy"/> : <div className="unsupported-image"><AlertCircle size={28}/><span>Needs conversion</span></div>}
@@ -400,7 +406,7 @@ export default function App() {
             </article>)}</div>
           </>}
           <div className="privacy-note"><ShieldCheck size={17}/><span>Originals stay on your device. Selected image samples go to OpenAI when you use AI.</span></div>
-          <div className="project-brief"><div><span className="eyebrow">THE FEEL OF YOUR FILM</span><h3>What should we remember?</h3></div><textarea aria-label="Creative brief" placeholder="A warm, adventurous film about our Namibia trip. More wildlife, fewer hotel shots…" value={project.brief} disabled={!!job} onChange={e => mutate(p => ({ ...p, brief: e.target.value }))}/></div>
+          {!project.assets.length && creativeBrief}
         </>}
         {stage === 'analysis' && <>
           <div className="page-heading"><div><span className="eyebrow">LESS SCROLLING. MORE GOOD MOMENTS.</span><h1>See the story taking shape.</h1><p>VideoBot looks for scenes, details, and moments worth keeping.</p></div>

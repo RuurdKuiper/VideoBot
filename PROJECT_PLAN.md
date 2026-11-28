@@ -440,3 +440,10 @@ Existing v3 AI analyses remain reusable to avoid automatic paid reanalysis. They
 Cost approach: free/local metadata and temporal scans, inexpensive AI on informative candidate windows, reusable cached analyses, stronger-model story planning, and optional review within the existing allowance. Use a few test images/clips and same-input preference comparisons; no full-trip paid reanalysis.
 
 The field guide's implementation appendix contains detailed candidate fields, trade-offs, and evaluation cases. Stabilization, color grading, speech cleanup, and model training are later refinements rather than prerequisites for the next quality improvements.
+
+## 14. Import brief placement
+
+- [x] Move “The feel of your film / What should we remember?” and its input directly above the loaded media grid, below the photo/video filters.
+- [x] Use a compact 72-pixel desktop row with the heading beside a two-line input, stacking on narrow screens. Preserve the empty import screen and the existing project brief value.
+- [x] Verify at 1024, 1366 and 1512 pixels wide with a 768-pixel viewport height: the first media images remain visible in full; filters preserve the brief and only one input is rendered. Existing sample-trip browser check, 51 unit tests, build and secret checks passed without AI calls.
+- [x] Confirm Create automatically already selects an available soundtrack from story mood/style before timing and rendering. Explicit manual selections remain respected; Choose for me restores automatic selection. This confirmation requires no pipeline behavior change.

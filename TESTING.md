@@ -143,3 +143,9 @@ Independent J/L audio, automatic color matching/stabilization and a separate ass
 Source commit 73049d6 passed GitHub Actions run 46153456049 (build and deploy), including all 51 unit tests on the hosted Linux runner. Chrome 158.0.8127.37 then exercised the published GitHub Pages build: mixed sample import and local quality worker, Apply updated settings to portrait/480p/captions, Choose for me, media removal/Undo, and a downloadable 20.000-second 480×854 H.264/AAC MP4. All seven standard tracks loaded, automatic/manual-choice state was correct, no AI requests or page errors occurred, and .env returned HTTP 404.
 
 Evidence: ignored artifacts/editorial-deployment-verification.json, deployed-editorial.png and deployed-editorial.mp4. The hosted check uses only public generated demo media; private Namibia footage remains local.
+
+## Compact Import brief placement
+
+Moved the creative brief directly above the loaded media grid, below filters, with a 72-pixel desktop row. Checked Chrome at 1024×768, 1366×768 and 1512×768 from the top of the Import workspace: first media images end at approximately 693, 713 and 754 pixels respectively, within the viewport. The input preserves text across initial import and filter changes, renders once, and retains its original empty-project placement. Screenshots and measurements are in ignored artifacts/brief-above-media-*.png and brief-layout-report.json.
+
+All 51 unit tests, the existing sample-trip import/edit/export/reopen browser check, build, whitespace and secret scans passed. No new tests or AI calls were added for this layout change. The existing automatic soundtrack selection path was checked in code and remains unchanged.
