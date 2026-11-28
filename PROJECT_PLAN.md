@@ -479,3 +479,10 @@ The field guide's implementation appendix contains detailed candidate fields, tr
 - Routine GPT-6 Luna requests explicitly disable reasoning; stronger story requests keep their existing reasoning behavior. Compact analysis inputs retain only useful candidate IDs, times and motion confidence. Responses are bounded to a short summary, eight tags and three highlights, with a 3000-token output allowance and corresponding cost reservations.
 - Edit shows an explicit target-beat lane below the waveform, using the same offset/loop-adjusted musicBeats values as the timing solver. Track title/BPM sit together on the left; the stretched musical-note SVG is removed.
 - Rechecked Apple documentation: CloudKit JS provides app-container databases, while PhotoKit provides native Photos/iCloud access. The Python pyicloud route requires a separate runtime and account/session handling; do not add a misleading browser-only login. A native/local companion or Python service is an optional architecture extension, not part of the static Pages app.
+
+## 19. Orientation-gated Smart framing (supersedes matching-shape zoom in section 16)
+
+- [x] Keep the full source frame for matching landscape, portrait or square orientations, including 4:3 into 16:9. Do not zoom to emphasize a localized subject.
+- [x] Consider subject-centered crops only for differing orientations; retain essential-action/subjects safeguards and manual/locked overrides.
+- [x] Skip paid crop refinement for matching orientations, including automatic preparation and replacement shots; align AI instructions and the refinement control with this policy.
+- [x] Recompute existing unlocked automatic framing through the shared refresh path.

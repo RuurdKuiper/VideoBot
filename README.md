@@ -36,7 +36,7 @@ The app has no server runtime. The local .env key is used only by optional devel
 
 Selecting a different soundtrack already retimes the current edit without rewriting its story.
 
-**Smart framing** prefers a deliberate crop around the main subject, including an intentional detail view when appropriate. A giraffe can fill a portrait crop while background animals and spare landscape fall outside it. Localized subjects can also receive a modest zoom when the source already matches the output shape; extra enlargement is limited by source pixels. Full-image fitting is reserved for explicit essential action or interacting subjects that cannot fit a crop.
+**Smart framing** keeps the full frame when source and output orientations match. For differing orientations, it prefers a deliberate crop around the main subject, including an intentional detail view when appropriate. A giraffe can fill a portrait crop while background animals and spare landscape fall outside it. When source and output orientations match, Smart framing keeps the full image, including when their aspect ratios differ. Subject crops and bounded extra enlargement apply only across different orientations. For differing orientations, full-image fitting is reserved for explicit essential action or interacting subjects that cannot fit a crop.
 
 The shot inspector offers **Refine crop with AI**, plus manual fit, center and zoom controls. Automatic creation reuses v3/v4 analyses and requests inexpensive crop evidence only for selected shots missing focal points; the project allowance still applies. Older blanket “preserve the context” advice no longer forces full-image fitting. Crops use static focus anchors rather than object tracking.
 

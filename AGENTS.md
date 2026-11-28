@@ -24,8 +24,9 @@ actual user workflow.
   usable ranges, protected actions, manual crops and explicit music choices.
 - Create automatically and Update story & preview stop at the editable preview.
   Start encoding only after the user explicitly chooses Render my film.
-- Smart framing prefers a primary-subject crop or detail. Preserve full-image fit
-  only for explicit essential action/subjects, not generic background context.
+- Smart framing keeps the full frame when source/output orientations match; only
+  consider primary-subject crops/details when orientations differ. For that mismatch,
+  preserve full-image fit only for explicit essential action/subjects, not generic context.
   Cache crop evidence per selected shot; keep manual framing and locks. A single
   alternative replacement keeps the slot's duration and neighboring shots intact.
 - Keep duration/quality settings in the header. Do not restore the bottom

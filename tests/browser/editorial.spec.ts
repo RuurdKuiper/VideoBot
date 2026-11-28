@@ -220,14 +220,14 @@ test('automatic creation and story refresh prepare a complete edit without encod
   await page.getByRole('button', { name: 'Create automatically', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'A film that feels like you.' })).toBeVisible();
   await expect(page.locator('.job-banner')).toHaveCount(0);
-  expect(calls).toBe(8); // One story and three selected-shot crop refinements; no repeated asset analysis.
-  expect((await snapshot(page, 'automatic-legacy-crops')).shots.every((s: any) => s.framing?.focusX != null)).toBe(true);
+  expect(calls).toBe(5); // Only the story: matching orientations need no paid crop refinement.
+  expect((await snapshot(page, 'automatic-legacy-crops')).shots.every((s: any) => s.fit === 'contain' && s.cropZoom === 1)).toBe(true);
   expect(await page.evaluate(() => (window as any).__encodedFrames)).toBe(0);
   await page.getByRole('button', { name: 'Refresh film', exact: true }).click();
   await page.getByRole('button', { name: 'Update story & preview', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'A film that feels like you.' })).toBeVisible();
   await expect(page.locator('.job-banner')).toHaveCount(0);
-  expect(calls).toBe(9); // Cached media and crop evidence; only the storyboard was requested again.
+  expect(calls).toBe(6); // Cached media; only the storyboard was requested again.
   expect(await page.evaluate(() => (window as any).__encodedFrames)).toBe(0);
   await page.getByRole('button', { name: 'Finish film', exact: true }).click();
   expect(await page.evaluate(() => (window as any).__encodedFrames)).toBe(0);
@@ -301,6 +301,10 @@ test('AI crop refinement anchors a subject detail and persists through format ch
     await page.getByRole('button', { name: 'Project settings', exact: true }).click();
     await page.getByLabel('Output shape', { exact: true }).selectOption(aspect);
     await page.getByRole('button', { name: 'Apply settings', exact: true }).click();
+    if (aspect === 'portrait') {
+      expect((await snapshot(page, 'crop-matching-orientation')).shots[0]).toMatchObject({ fit: 'contain', cropZoom: 1, focalX: .5, focalY: .5 });
+      await expect(page.getByRole('button', { name: 'Refine crop with AI', exact: true })).toBeDisabled();
+    }
   }
   const saved = await snapshot(page, 'crop-refined-saved');
   expect(saved.shots[0].focalY).toBe(.2);

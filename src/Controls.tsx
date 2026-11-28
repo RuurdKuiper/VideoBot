@@ -2,7 +2,7 @@ import { cloneElement, isValidElement, useEffect, useId, useState, type ReactNod
 import { X, Lock, Trash2, RefreshCw, Sparkles } from 'lucide-react';
 import { dimensions, type Asset, type Settings, type Shot } from './domain';
 import { qualityDecision, usableWindows } from './quality';
-import { suggestFraming } from './framing';
+import { needsSmartCrop, suggestFraming } from './framing';
 
 export function Modal({ title, children, close, wide = false }: { title: string; children: ReactNode; close: () => void; wide?: boolean }) {
   useEffect(() => {
@@ -138,7 +138,7 @@ export function ShotInspector({ shot, asset, settings, save, remove, unlock, alt
       <Field label="Original sound"><input disabled={shot.locked || !asset.hasAudio} type="range" min="0" max="1" step="0.01" value={s.volume} onChange={e => set({ ...s, volume: +e.target.value })}/></Field>
       {asset.kind === 'photo' && <label className="check-label"><input disabled={shot.locked} type="checkbox" checked={s.motion} onChange={e => set({ ...s, motion: e.target.checked })}/> Gentle motion</label>}
     </div>
-    <button className="text-button" disabled={shot.locked} title="Uses a few image samples and your AI allowance to refine this shot’s crop" onClick={refineCrop}><Sparkles size={14}/>Refine crop with AI</button>
+    <button className="text-button" disabled={shot.locked || !needsSmartCrop(asset, settings)} title="Available when source and output orientations differ. Uses a few image samples and your AI allowance to refine this shot’s crop" onClick={refineCrop}><Sparkles size={14}/>Refine crop with AI</button>
     <p className="muted small-text">{s.role ? s.role + ' · ' : ''}{s.framingReason || 'Your framing preference.'}
       {s.usableIn != null && s.usableOut != null && asset.kind === 'video' ? ' Usable source: ' + s.usableIn.toFixed(1) + '–' + s.usableOut.toFixed(1) + 's.' : ''}
       {s.eventIn != null && s.eventOut != null ? ' Protected action: ' + s.eventIn.toFixed(1) + '–' + s.eventOut.toFixed(1) + 's.' : ''}</p>

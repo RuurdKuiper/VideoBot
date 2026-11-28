@@ -181,3 +181,9 @@ Private local evidence: artifacts/giraffe-before-crop.png, giraffe-after-crop.pn
 Routine GPT-6 Luna calls now send reasoning.effort=none, preventing the default medium reasoning effort from consuming a small JSON response allowance. Analysis inputs are compacted; returned summaries/tags/highlights are bounded, and the analysis output allowance/reservation is 3000 tokens. Planner requests remain separate. Unit coverage checks the outgoing reasoning option and continued usage accounting for incomplete responses.
 
 The waveform's broad SVG sizing rule had stretched the note icon inside the label. Removed that icon, grouped title/BPM at the left, and added a dedicated, higher-contrast target-beat SVG below the waveform. A browser assertion verifies beat lines exist and the label has no SVG. Beat positions come from the timing solver's shared musicBeats function. No paid tests were needed for these changes.
+
+## Orientation-gated Smart framing
+
+Matching landscape/portrait/square orientations retain the full frame (contain, centered, zoom 1), including different aspect ratios. Regression coverage checks all three orientations, existing automatic framing refresh, manual/locked preservation, and skipped crop requests when rebuilding a legacy edit. The crop-refinement browser test checks that switching back to matching orientation restores the full frame and disables AI refinement, then restores cached focal evidence when switching to the opposite orientation. Mismatched ship/panorama export checks remain applicable. No paid AI tests are required.
+
+Validation: 63 unit tests, four relevant Chrome workflows (settings, mismatched crop/export, automatic preparation, and crop refinement/format changes), production build and secret checks passed.

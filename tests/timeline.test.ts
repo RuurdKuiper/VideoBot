@@ -110,7 +110,7 @@ describe('editor operations', () => {
     expect(applyEdit(p, p.revision, { message: 'Here is how the story works.', operations: [], story: null }, [])).toBe(p);
   });
   it('preserves shot identities and individual styling when retiming music', () => {
-    const p = draft(); p.shots[0].fit = 'cover'; p.shots[0].volume = 0.8;
+    const p = draft(); p.shots[0].fit = 'cover'; p.shots[0].framingMode = 'manual'; p.shots[0].volume = 0.8;
     const next = makeTimeline(p, p.shots.map(s => proposal(s.assetId, s.sourceIn, s.sourceOut, s.duration)), track).shots;
     expect(next[0].id).toBe(p.shots[0].id); expect(next[0].fit).toBe('cover'); expect(next[0].volume).toBe(0.8);
   });

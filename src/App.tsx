@@ -14,7 +14,7 @@ import { Preview } from './Preview';
 import { MusicPreview } from './MusicPreview';
 import { applyProjectSettings, removeAsset, retimeExistingEdit, selectSoundtrack } from './project';
 import { qualityCandidates, qualityDecision } from './quality';
-import { refreshSmartFraming, suggestFraming } from './framing';
+import { needsSmartCrop, refreshSmartFraming, suggestFraming } from './framing';
 import { alternativeCandidates, replaceShot } from './alternatives';
 import { AssetDialog, Field, Modal, SettingsDialog, ShotInspector } from './Controls';
 
@@ -240,7 +240,7 @@ export default function App() {
     for (let i = 0; i < result.shots.length; i++) {
       const s = result.shots[i], a = draft.assets.find(a => a.id === s.assetId)!;
       const evidence = s.framing ?? a.analysis?.framing;
-      if (s.locked || s.framingMode !== 'auto' || (evidence?.focusX != null && evidence?.focusY != null)) continue;
+      if (!needsSmartCrop(a, draft.settings) || s.locked || s.framingMode !== 'auto' || (evidence?.focusX != null && evidence?.focusY != null)) continue;
       setJob({ label: 'Composing a crop for a selected moment', fraction: (i + 1) / result.shots.length });
       try { result.shots[i] = await analyzeShotCrop(draft, s, api, signal); }
       catch (error) {
@@ -323,6 +323,7 @@ export default function App() {
   }
   async function analyzeShotCrop(p: Project, shot: Shot, api: OpenAIClient, signal: AbortSignal): Promise<Shot> {
     const asset = p.assets.find(a => a.id === shot.assetId)!, file = fileRef.current.get(asset.id);
+    if (!needsSmartCrop(asset, p.settings)) return { ...shot, ...suggestFraming(asset, { ...p.settings, fit: 'auto' }) };
     if (!file) throw new Error('Relink this source file before refining its crop.');
     const times = asset.kind === 'video' ? [.15, .5, .85].map(t => Math.min(asset.duration - .001, shot.sourceIn + shot.duration * t)) : undefined;
     const samples = await sampleAsset(asset, file, 3, signal, times);
@@ -353,7 +354,7 @@ export default function App() {
       let next = replaceShot(current.current, shotId, choice.candidateId, choice.reason, choice.caption, linked);
       const replacement = next.shots.find(s => s.id === shotId)!, asset = next.assets.find(a => a.id === replacement.assetId)!;
       let cropNotice = '';
-      if (key && replacement.framingMode === 'auto' && (asset.analysis?.framing?.focusX == null || asset.analysis.framing.focusY == null)) {
+      if (key && needsSmartCrop(asset, next.settings) && replacement.framingMode === 'auto' && (asset.analysis?.framing?.focusX == null || asset.analysis.framing.focusY == null)) {
         try { const updated = await analyzeShotCrop(next, replacement, client(), signal); next = { ...next, shots: next.shots.map(s => s.id === shotId ? updated : s) }; }
         catch (error) { if (signal.aborted) throw error; cropNotice = ' Crop refinement: ' + (error as Error).message; }
       }

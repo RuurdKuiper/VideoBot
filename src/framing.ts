@@ -1,10 +1,17 @@
 import { dimensions, type Asset, type Framing, type Project, type Settings, type Shot } from './domain';
 
 const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n));
+// Dimensions are already normalized for source rotation during import.
+export function needsSmartCrop(asset: Pick<Asset, 'width' | 'height'>, settings: Settings): boolean {
+  const orientation = (w: number, h: number) => w === h ? 'square' : w > h ? 'landscape' : 'portrait';
+  return orientation(asset.width, asset.height) !== settings.aspect;
+}
 export function suggestFraming(asset: Asset, settings: Settings, evidence: Framing | undefined = asset.analysis?.framing): Pick<Shot, 'fit' | 'focalX' | 'focalY' | 'cropZoom' | 'framingReason' | 'framingMode'> {
   const explicit = settings.fit !== 'auto';
   if (explicit) return { fit: settings.fit as Shot['fit'], focalX: .5, focalY: .5, cropZoom: 1,
     framingMode: 'manual', framingReason: 'Your project framing preference.' };
+  if (!needsSmartCrop(asset, settings)) return { fit: 'contain', focalX: .5, focalY: .5, cropZoom: 1,
+    framingMode: 'auto', framingReason: 'Keep the full frame: source and output orientations match.' };
   const output = dimensions(settings), ratio = output.width / output.height, sourceRatio = asset.width / asset.height;
   const f = evidence;
   const zoom = asset.kind === 'photo' && settings.motion ? 1.045 : 1;
@@ -19,7 +26,7 @@ export function suggestFraming(asset: Asset, settings: Settings, evidence: Frami
   const subjectBox = validBox && f.mode === 'subject' && f.confidence >= .5;
   const baseScale = Math.max(output.width / asset.width, output.height / asset.height) * zoom;
   const subjectZoom = subjectBox ? Math.min(visibleWidth / (f.width * 1.15 + .03), visibleHeight / (f.height * 1.15 + .03)) : 1;
-  // Tighten a localized subject even when aspect ratios match, while limiting additional pixel enlargement.
+  // For a different output orientation, compose around the subject with bounded enlargement.
   const cropZoom = Math.max(1, Math.min(1.6, subjectZoom, 1.5 / baseScale));
   const x = f?.focusX ?? (subjectBox ? f.x + f.width / 2 : .5);
   const y = f?.focusY ?? (subjectBox ? f.y + f.height / 2 : .5);

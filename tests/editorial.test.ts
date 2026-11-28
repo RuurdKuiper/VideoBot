@@ -117,9 +117,9 @@ describe('composition-aware framing', () => {
     expect(placement.x + placement.width * (box.x + box.width)).toBeLessThan(1080);
     expect(placement.x).toBeLessThanOrEqual(0); expect(placement.x + placement.width).toBeGreaterThanOrEqual(1080);
   });
-  it('fills matching shapes even when legacy analysis preferred full composition', () => {
+  it('keeps matching shapes even when legacy analysis preferred full composition', () => {
     const a = ship(); a.analysis!.framing!.mode = 'preserve';
-    expect(suggestFraming(a, newProject().settings).fit).toBe('cover');
+    expect(suggestFraming(a, newProject().settings).fit).toBe('contain');
   });
   it('only preserves a composition when explicit essential subjects cannot fit a crop', () => {
     const a = ship(), settings = { ...newProject().settings, aspect: 'portrait' as const };
@@ -136,12 +136,15 @@ describe('composition-aware framing', () => {
     const crop = suggestFraming(a, newProject().settings);
     expect(crop.fit).toBe('cover'); expect(crop.focalY).toBeCloseTo(.2);
   });
-  it('tightens a localized subject with matching aspect ratios and bounds extra enlargement', () => {
+  it('keeps the entire source for matching orientations, including different aspect ratios', () => {
     const a = ship(), settings = newProject().settings;
     const crop = suggestFraming(a, settings);
-    expect(crop.cropZoom).toBeGreaterThan(1);
+    expect(crop).toMatchObject({ fit: 'contain', cropZoom: 1, focalX: .5, focalY: .5 });
     const full = imagePlacement(1920, 1080, a.width, a.height, { fit: 'cover' });
-    expect(imagePlacement(1920, 1080, a.width, a.height, crop).width).toBeGreaterThan(full.width);
+    expect(imagePlacement(1920, 1080, a.width, a.height, crop).width).toBe(full.width);
+    for (const [width, height, aspect] of [[4000, 3000, 'landscape'], [3000, 4000, 'portrait'], [3000, 3000, 'square']] as const) {
+      expect(suggestFraming({ ...a, width, height }, { ...settings, aspect })).toMatchObject({ fit: 'contain', cropZoom: 1 });
+    }
     expect(outputScale(a, settings)).toBeLessThanOrEqual(1.5 + .00001);
     a.width = 1920; a.height = 1080;
     expect(outputScale(a, settings)).toBeLessThanOrEqual(1.5 + .00001);
@@ -151,7 +154,7 @@ describe('composition-aware framing', () => {
     const p = protectedDraft();
     p.shots[0] = { ...p.shots[0], fit: 'blur', framingMode: 'auto' };
     p.shots[1] = { ...p.shots[1], fit: 'contain', framingMode: 'manual' };
-    expect(refreshSmartFraming(p).shots[0].fit).toBe('cover');
+    expect(refreshSmartFraming(p).shots[0].fit).toBe('contain');
     expect(refreshSmartFraming(p).shots[1]).toEqual(p.shots[1]);
     p.shots[0].locked = true; expect(refreshSmartFraming(p).shots[0]).toEqual(p.shots[0]);
   });
