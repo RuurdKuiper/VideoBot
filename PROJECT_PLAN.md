@@ -1,7 +1,7 @@
 # VideoBot project plan
 
 Created: 2026-11-28 (Europe/Amsterdam)  
-Status: Initial M0–M7 release and media removal complete. Editorial quality, protected timing, smart framing, automatic music, and expanded settings refresh pass local verification; deployment verification is pending.
+Status: Initial M0–M7 release and media removal complete. Editorial quality, protected timing, smart framing, automatic music, and expanded settings refresh are published and verified locally and on GitHub Pages.
 Source implementation: [video-bot-3000.ipynb](video-bot-3000.ipynb)
 
 This is the persistent implementation plan for VideoBot, the browser successor to VideoBot3000. Read this file before starting or resuming implementation. Maintain the milestone checklist and implementation log as work progresses. Preserve the agreed product decisions unless the user changes them or implementation evidence requires revisiting a decision.
@@ -431,7 +431,7 @@ E1 and E2 are implemented together so quality screening survives timing. Current
 - [x] Smart framing: subject-region evidence supports opposite-orientation crops with margin; wide/uncertain compositions retain the full image. Static focal centers and manual overrides persist; preview/export use shared coordinates. Full-image photo motion preserves fitted bounds.
 - [x] Replace Just retime with Apply updated settings: open settings for format, resolution, captions, framing, audio, duration and music timing on the existing selection without AI. Preview, then render a new download.
 - [x] Complete browser/live small-media checks and document measurements: 51 unit tests, 14 default browser tests, the separate five-minute encoding benchmark, actual rendered crop/codec/audio checks, and a guarded small Namibia AI workflow. Total API testing approximately US$0.0271.
-- [ ] Publish the follow-up and verify the hosted settings, quality-worker, framing, music, removal and export flow.
+- [x] Publish the follow-up and verify the hosted settings, quality-worker, framing, music, removal and export flow. Source commit 73049d6; Actions run 46153456049 passed build/deploy. Hosted Chrome exported a 20-second 480×854 portrait H.264/AAC MP4, loaded all seven tracks, applied settings, chose music, and removed/restored media without AI requests or page errors. The .env URL returns 404.
 - [ ] Human same-assets editorial preference comparison; passing constraint tests alone does not prove consistently more engaging films.
 - [ ] E4 remaining: independent audio/J/L-cuts, color matching, optional stabilization and a separate bounded assembled-film review. Story generation includes a compact self-check, not a separate video-review call.
 

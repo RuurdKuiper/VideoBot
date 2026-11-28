@@ -137,3 +137,9 @@ Output: 1920×1080 H.264/AAC, 12.000-second video track (12.030688-second contai
 Explicit manual holds of the three generated demo stills plus its four-second video keep this an encoding benchmark rather than a test of automatic editorial pacing. Rechecked 300.000 seconds at 1920×1080/30 fps: 38.233 seconds rendering, 23,900,400 bytes, H.264/AAC, no AI. This still does not establish performance for hundreds of long 4K sources.
 
 Independent J/L audio, automatic color matching/stabilization and a separate assembled-film critique remain deferred. The story prompt includes an editorial self-check, without an extra review request.
+
+### Hosted follow-up verification
+
+Source commit 73049d6 passed GitHub Actions run 46153456049 (build and deploy), including all 51 unit tests on the hosted Linux runner. Chrome 158.0.8127.37 then exercised the published GitHub Pages build: mixed sample import and local quality worker, Apply updated settings to portrait/480p/captions, Choose for me, media removal/Undo, and a downloadable 20.000-second 480×854 H.264/AAC MP4. All seven standard tracks loaded, automatic/manual-choice state was correct, no AI requests or page errors occurred, and .env returned HTTP 404.
+
+Evidence: ignored artifacts/editorial-deployment-verification.json, deployed-editorial.png and deployed-editorial.mp4. The hosted check uses only public generated demo media; private Namibia footage remains local.
