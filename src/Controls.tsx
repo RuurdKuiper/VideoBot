@@ -82,7 +82,7 @@ export function AssetDialog({ asset, linked, save, refine, close, disabled = fal
   const [date, setDate] = useState(asset.captureDate ? new Date(new Date(asset.captureDate).getTime() - new Date(asset.captureDate).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '');
   const [initialDate] = useState(date);
   return <Modal title="A closer look" close={close}>
-    <img className="inspector-image" src={asset.thumbnail} alt={asset.analysis?.summary || asset.name}/>
+    {asset.thumbnail && <img className="inspector-image" src={asset.thumbnail} alt={asset.analysis?.summary || asset.name}/>}
     <p className="filename">{asset.name}</p>
     <div className="pill-row"><span className="pill">{asset.width} × {asset.height}</span><span className="pill">{asset.kind}</span><span className="pill">{linked ? 'Linked on this device' : 'Relink source file'}</span></div>
     {asset.issue && <p className="notice">{asset.issue}</p>}
