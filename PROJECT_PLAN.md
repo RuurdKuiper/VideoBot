@@ -1,7 +1,7 @@
 # VideoBot project plan
 
 Created: 2026-11-28 (Europe/Amsterdam)  
-Status: M1–M6 implemented and verified; M7 final validation and GitHub Pages publication in progress.  
+Status: M0–M7 complete. Browser app implemented, tested, published, and verified on GitHub Pages.  
 Source implementation: [video-bot-3000.ipynb](video-bot-3000.ipynb)
 
 This is the persistent implementation plan for VideoBot, the browser successor to VideoBot3000. Read this file before starting or resuming implementation. Maintain the milestone checklist and implementation log as work progresses. Preserve the agreed product decisions unless the user changes them or implementation evidence requires revisiting a decision.
@@ -321,13 +321,13 @@ Exit criterion: representative natural-language requests change the real edit an
 
 ### M7 — Verification and GitHub Pages delivery
 
-- [ ] Run appropriate automated checks and browser workflow tests.
-- [ ] Exercise representative collections approaching 500 assets; record total bytes/duration as well as item count.
-- [ ] Validate the automatic flow, chat revisions, reopening/relinking, budget exhaustion, cancellation, and failures.
-- [ ] Verify downloaded MP4 playback, orientation, audio sync, and final duration.
-- [ ] Configure a reproducible static build and GitHub Pages deployment with correct asset paths.
-- [ ] Write setup/usage documentation, supported-format guidance, and music/dependency credits.
-- [ ] Record the actual deployed URL and verification outcome when deployment is performed.
+- [x] Run appropriate automated checks and browser workflow tests.
+- [x] Exercise representative collections approaching 500 assets; record total bytes/duration as well as item count.
+- [x] Validate the automatic flow, chat revisions, reopening/relinking, budget exhaustion, cancellation, and failures.
+- [x] Verify downloaded MP4 playback, orientation, audio sync, and final duration.
+- [x] Configure a reproducible static build and GitHub Pages deployment with correct asset paths.
+- [x] Write setup/usage documentation, supported-format guidance, and music/dependency credits.
+- [x] Record the actual deployed URL and verification outcome when deployment is performed.
 
 Exit criterion: the deployed browser app can complete the full workflow using a visitor's media and key, with its supported limits documented.
 
@@ -379,7 +379,8 @@ Consulted during the initial planning pass on 2026-11-28. Model names, prices, b
 | Date | Progress / decision | Evidence / remaining work |
 | --- | --- | --- |
 | 2026-11-28 | Notebook reviewed; scope clarified; persistent plan created | Initial architecture and approved requirements |
-| 2026-11-28 | M1–M6 implementation and browser verification | Working app; real Namibia sample, music, chat, MP4, caching, and privacy checks; M7 underway |
+| 2026-11-28 | M1–M6 implementation and browser verification | Working app; real Namibia sample, music, chat, MP4, caching, and privacy checks |
+| 2026-11-28 | M7 published and verified | https://github.com/RuurdKuiper/VideoBot; https://ruurdkuiper.github.io/VideoBot/; hosted sample import/export and seven-track catalog verified |
 
 Current implementation: React/TypeScript/Vite app with real browser MP4 export, adaptive sampled analysis, chronological story/timeline, seven supplied tracks, user music uploads, local persistence, editor chat, locks, undo, and a complete six-stage interface.
 
@@ -389,8 +390,10 @@ Latest steering implemented:
 - Duration/quality controls moved into the project header. The bottom settings/actions strip and decorative footer were removed; AI allowance moved above chat history.
 - The user clarified that the left-sidebar footer was the obstructing bar. It has also been removed; workspace cleanup and storage information now live inside the header's Project settings dialog.
 - Public standard music is the seven owner-supplied tracks, rather than the initially synthesized scores.
-- A new public RuurdKuiper/VideoBot repository was authorized; publication is in progress.
+- The new public RuurdKuiper/VideoBot repository is published at https://ruurdkuiper.github.io/VideoBot/.
 
 Evidence so far: 22 unit tests; Chrome end-to-end workflow, synthetic 500-item cap/deduplication, cancellation/refresh, AAC fallback without cross-origin isolation, direct-to-file writer; Edge sample workflow; small real Namibia test (three photos/two HEVC MOVs, uploaded music, AI story, chat revision, 1080p MP4). Actual API testing totals approximately US$0.01. A five-minute 1080p/30fps film from tiny generated demo assets exported in 38.2 seconds, about 20.7 MB. See TESTING.md and ignored artifacts/ for detailed evidence.
 
-Next action: finish final source/build/privacy checks, publish GitHub Pages, verify the live site, and mark the remaining M7 items from observed results.
+Release complete: https://ruurdkuiper.github.io/VideoBot/. GitHub Actions passed build, unit tests, distribution checks, and Pages deployment. The hosted Chrome smoke test imported the mixed sample trip and exported a 20-second H.264/AAC MP4, loaded all seven standard tracks, confirmed the sidebar footer is absent, and verified that .env returns 404. No API calls were needed for deployment verification.
+
+Next work: incorporate user testing feedback and select future enhancements from the deferred list. This does not reopen the completed initial implementation scope.

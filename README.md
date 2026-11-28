@@ -44,7 +44,7 @@ Selecting a different soundtrack already retimes the current edit without rewrit
 - The initial models are gpt-6-luna for analysis/simple changes and gpt-6.2-sol for planning. Model IDs and per-million-token rates are configurable.
 - Projects autosave locally. **Download project** saves metadata, analyses, thumbnails, editing instructions, and history; it omits original files and detailed analysis sample images.
 - Reopening a project requires relinking the original files. Media identity is based on a SHA-256 fingerprint of file size and sampled content, independent of filename, so renamed identical files can reconnect.
-- Local browser storage can be cleared or evicted. Download a project backup for important work. **Clear local workspace** removes local project/cache/uploaded-music data and leaves original files intact.
+- Local browser storage can be cleared or evicted. Download a project backup for important work. **Project settings → Local workspace → Clear local workspace** removes local project/cache/uploaded-music data, disconnects the in-memory key, and leaves original files intact.
 - Direct Apple album sign-in is deferred. Export/select files from Apple Photos instead.
 
 ## Format and performance notes

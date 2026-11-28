@@ -69,10 +69,24 @@ Seven owner-supplied tracks are the standard catalog. Their copied bytes/checksu
 - Preview playback/seek is approximate; export uses explicit timestamps.
 - Local project storage can be evicted; downloaded projects require original-file relinking.
 - Large exports can need direct-to-file output. 4K/60fps and hour-long films are configurable but are not performance-qualified.
-- A live deployment verification will be recorded below once GitHub Pages publication succeeds.
+- Direct Apple album access and Safari/mobile work remain deferred as agreed.
 
 ## Deployment
 
 Repository created: https://github.com/RuurdKuiper/VideoBot
 
-GitHub Pages build/publication and live-site verification are in progress.
+Published site: https://ruurdkuiper.github.io/VideoBot/
+
+GitHub Actions run 46147507843 passed build, 22 unit tests, the distribution secret/private-file scan, and Pages deployment. The initial deployment reached Pages before the new site's configuration was enabled; rerunning the deployment after enablement succeeded.
+
+Hosted smoke test in Chrome 158.0.8127.37:
+
+- HTTP 200 and a functioning interface.
+- Standard catalog contains Travel Around, Travel, Holiday, Upbeat Funk, Acoustic, Emotional, and Sunset.
+- No left-sidebar footer; settings/cleanup remain in the header dialog.
+- Mixed demo import and a real 20.000-second H.264/AAC MP4 export passed on the hosted production build.
+- No browser page errors.
+- The .env path returned HTTP 404.
+- No API calls or credits were used for deployment verification.
+
+Detailed local evidence is in artifacts/deployment-verification.json and artifacts/deployed-demo.mp4 (ignored by Git).
