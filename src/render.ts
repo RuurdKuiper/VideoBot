@@ -1,128 +1,75 @@
-import { AudioBufferSource, BufferTarget, CanvasSink, CanvasSource, Mp4OutputFormat, Output, Quality,
-  StreamTarget, canEncodeAudio, canEncodeVideo } from 'mediabunny';
-import { dimensions, totalDuration, type Asset, type Project, type Settings, type Shot, type Track } from './domain';
-import { inputFor, checkAbort, loadPhoto } from './media';
-import { decodeAudio, mixAudioChunk, trackBlob } from './audio';
-import { imagePlacement } from './framing';
+import { dimensions, type Project, type Track } from './domain';
+import { decodeAudio, trackBlob, type PCM } from './audio';
+import { checkAbort, loadPhoto } from './media';
+import { renderVideo } from './render-engine';
+export { paintFrame } from './composition';
 
-export function paintFrame(ctx: CanvasRenderingContext2D, image: CanvasImageSource, imageWidth: number, imageHeight: number,
-  shot: Shot, asset: Asset, time: number, settings: Settings, total: number) {
-  const { width, height } = ctx.canvas;
-  ctx.save(); ctx.clearRect(0, 0, width, height); ctx.fillStyle = '#101719'; ctx.fillRect(0, 0, width, height);
-  const local = Math.max(0, Math.min(1, (time - shot.timelineStart) / shot.duration));
-  const cover = Math.max(width / imageWidth, height / imageHeight);
-  if (shot.fit === 'blur') {
-    ctx.save(); ctx.filter = 'blur(' + Math.max(12, width / 45) + 'px)';
-    const bw = imageWidth * cover * 1.15, bh = imageHeight * cover * 1.15;
-    ctx.drawImage(image, (width - bw) / 2, (height - bh) / 2, bw, bh);
-    ctx.restore(); ctx.fillStyle = '#0007'; ctx.fillRect(0, 0, width, height);
-  }
-  const zoom = asset.kind === 'photo' && shot.motion ? (shot.fit === 'cover' ? 1 : .955) + local * .045 : 1;
-  const placement = imagePlacement(width, height, imageWidth, imageHeight, shot, zoom);
-  ctx.drawImage(image, placement.x, placement.y, placement.width, placement.height);
-  if (settings.captions && shot.caption) {
-    const fontSize = Math.max(16, Math.round(Math.min(width, height) * 0.035));
-    ctx.font = '500 ' + fontSize + 'px system-ui, sans-serif'; ctx.textAlign = 'center';
-    const words = shot.caption.split(/\s+/), lines: string[] = []; let line = '';
-    for (const word of words) {
-      if (ctx.measureText(line + ' ' + word).width > width * 0.82 && line) { lines.push(line); line = word; }
-      else line += (line ? ' ' : '') + word;
-    }
-    if (line) lines.push(line);
-    const visible = lines.slice(0, 3), h = (visible.length * 1.4 + 1.4) * fontSize;
-    const gradient = ctx.createLinearGradient(0, height - h * 1.5, 0, height);
-    gradient.addColorStop(0, '#0000'); gradient.addColorStop(1, '#000b');
-    ctx.fillStyle = gradient; ctx.fillRect(0, height - h * 1.5, width, h * 1.5);
-    ctx.fillStyle = '#fff'; ctx.shadowColor = '#0008'; ctx.shadowBlur = fontSize / 3;
-    visible.forEach((text, i) => ctx.fillText(text, width / 2, height - fontSize * (1.5 + (visible.length - i - 1) * 1.4)));
-  }
-  const fade = Math.min(settings.fade, total / 2);
-  if (fade > 0 && time > total - fade) {
-    ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(0,0,0,' + Math.min(1, (time - total + fade) / fade) + ')';
-    ctx.fillRect(0, 0, width, height);
-  }
-  ctx.restore();
-}
+// A worker is optional. Probe before opening any output, and never silently repeat a failed render.
 export async function exportVideo(project: Project, files: Map<string, File>, track: Track | undefined,
-  onProgress: (fraction: number, label: string) => void, signal: AbortSignal,
-  destination?: FileSystemFileHandle): Promise<Blob> {
+  onProgress: (fraction: number, label: string) => void, signal: AbortSignal, destination?: FileSystemFileHandle): Promise<Blob> {
+  checkAbort(signal);
+  const { width, height } = dimensions(project.settings);
   if (!project.shots.length) throw new Error('Create a draft before exporting.');
-  const { width, height } = dimensions(project.settings), fps = project.settings.fps;
-  if (!await canEncodeVideo('avc', { width, height })) throw new Error('H.264 export is unavailable at this resolution. Try 720p or a current desktop Chrome/Edge.');
-  if (!await canEncodeAudio('aac', { sampleRate: 48000, numberOfChannels: 2 })) {
-    const { registerAacEncoder } = await import('@mediabunny/aac-encoder'); registerAacEncoder();
-  }
-  const total = totalDuration(project.shots), frames = Math.round(total * fps);
-  const bitRate = Math.round(Math.max(1_000_000, width * height * fps * 0.13));
-  if (!destination && bitRate / 8 * total > 600 * 1024 * 1024)
+  if (!destination && Math.max(1_000_000, width * height * project.settings.fps * .13) / 8 * (project.shots.at(-1)!.timelineStart + project.shots.at(-1)!.duration) > 600 * 1024 * 1024)
     throw new Error('This export is large. Enable direct-to-file export or lower the resolution/duration.');
   for (const shot of project.shots) if (!files.has(shot.assetId)) throw new Error('Relink all selected media before exporting.');
   onProgress(0, 'Preparing music and encoders');
-  const music = track ? await decodeAudio(await trackBlob(track)) : null;
+  const buffer = track ? await decodeAudio(await trackBlob(track)) : null;
+  const music: PCM | null = buffer ? { sampleRate: buffer.sampleRate,
+    channels: Array.from({ length: Math.min(2, buffer.numberOfChannels) }, (_, ch) => buffer.getChannelData(ch)) } : null;
   checkAbort(signal);
-  const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
-  const ctx = canvas.getContext('2d', { alpha: false })!;
-  const writable = destination ? await destination.createWritable() : null;
-  const buffer = writable ? null : new BufferTarget();
-  const target = writable ? new StreamTarget(new WritableStream({
-    async write(chunk) { await writable.write({ type: 'write', position: chunk.position, data: chunk.data }); },
-  }), { chunked: true, chunkSize: 2 * 1024 * 1024 }) : buffer!;
-  const output = new Output({ format: new Mp4OutputFormat({ fastStart: writable ? false : 'in-memory' }), target });
-  const video = new CanvasSource(canvas, { codec: 'avc', quality: new Quality({ bitrate: bitRate }), keyFrameInterval: 2 });
-  const audio = new AudioBufferSource({ codec: 'aac', quality: new Quality({ bitrate: 160000 }) });
-  output.addVideoTrack(video, { frameRate: fps }); output.addAudioTrack(audio);
-  let input: ReturnType<typeof inputFor> | null = null;
-  let iterator: AsyncGenerator<any, void, unknown> | null = null;
-  let photo: ImageBitmap | null = null, currentShot = '', audioTime = 0;
+  let worker: Worker | undefined;
   try {
-    await output.start();
-    for (let frame = 0; frame < frames; frame++) {
+    if (typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined') {
+      worker = new Worker(new URL('./render.worker.ts', import.meta.url), { type: 'module' });
+      const candidate = worker;
+      const supported = await new Promise<boolean>(resolve => {
+        const timer = setTimeout(() => resolve(false), 5000);
+        candidate.onmessage = ({ data }) => { if (data.type === 'ready') { clearTimeout(timer); resolve(data.supported); } };
+        candidate.onerror = () => { clearTimeout(timer); resolve(false); };
+        candidate.postMessage({ type: 'probe', settings: project.settings });
+      });
       checkAbort(signal);
-      const time = frame / fps;
-      const shot = project.shots.find(s => time + 1e-7 >= s.timelineStart && time < s.timelineStart + s.duration - 1e-7) ?? project.shots.at(-1)!;
-      const asset = project.assets.find(a => a.id === shot.assetId)!;
-      if (shot.id !== currentShot) {
-        if (iterator) { await iterator.return(); iterator = null; }
-        input?.dispose(); input = null; photo?.close(); photo = null; currentShot = shot.id;
-        const file = files.get(asset.id)!;
-        if (asset.kind === 'photo') photo = await loadPhoto(file);
-        else {
-          input = inputFor(file);
-          const source = await input.getPrimaryVideoTrack();
-          if (!source || !await source.canDecode()) throw new Error('A selected video cannot be decoded on this device.');
-          const sink = new CanvasSink(source, { width: Math.min(asset.width, Math.max(width, height)), poolSize: 2 });
-          const first = time - shot.timelineStart;
-          const times = Array.from({ length: Math.ceil((shot.duration - first) * fps) + 1 }, (_, i) =>
-            asset.firstTimestamp + shot.sourceIn + first + i / fps);
-          iterator = sink.canvasesAtTimestamps(times);
-        }
-      }
-      if (photo) paintFrame(ctx, photo, photo.width, photo.height, shot, asset, time, project.settings, total);
-      else {
-        const next = await iterator!.next();
-        if (!next.value) throw new Error('The source video ended before its selected trim.');
-        const image = next.value.canvas;
-        paintFrame(ctx, image, image.width, image.height, shot, asset, time, project.settings, total);
-      }
-      await video.add(time, 1 / fps);
-      if ((frame + 1) % fps === 0 || frame === frames - 1) {
-        const audioEnd = (frame + 1) / fps;
-        await audio.add(await mixAudioChunk(project, files, music, track, audioTime, audioEnd - audioTime, signal));
-        audioTime = audioEnd;
-        onProgress((frame + 1) / frames * 0.97, 'Rendering ' + Math.round((frame + 1) / frames * 100) + '%');
-        await new Promise(r => setTimeout(r, 0));
+      if (supported) {
+        const result = await new Promise<Blob | null>((resolve, reject) => {
+          let cancelTimer: ReturnType<typeof setTimeout> | undefined, finished = false;
+          const finish = (error: Error | null, blob: Blob | null = null) => {
+            if (finished) return; finished = true; clearTimeout(cancelTimer); signal.removeEventListener('abort', cancel);
+            if (error) reject(error); else resolve(blob);
+          };
+          const cancel = () => {
+            candidate.postMessage({ type: 'cancel' });
+            cancelTimer = setTimeout(() => finish(new DOMException('Cancelled', 'AbortError')), 5000);
+          };
+          candidate.onmessage = ({ data }) => {
+            if (data.type === 'progress') onProgress(data.fraction, data.label);
+            else if (data.type === 'done') finish(signal.aborted ? new DOMException('Cancelled', 'AbortError') : null, data.blob);
+            else if (data.type === 'error') finish(Object.assign(new Error(data.message), { name: data.name }));
+            else if (data.type === 'photo') void loadPhoto(files.get(data.assetId)!).then(bitmap => {
+              if (finished || signal.aborted) { bitmap.close(); return; }
+              candidate.postMessage({ type: 'photo', id: data.id, bitmap }, [bitmap]);
+            }).catch(error => { if (!finished) candidate.postMessage({ type: 'photo', id: data.id, error: (error as Error).message }); });
+          };
+          candidate.onerror = () => finish(new Error('Background rendering stopped. Retry the export or use a lower resolution.'));
+          signal.addEventListener('abort', cancel, { once: true });
+          try {
+            // Copy the few music planes for transfer; the reusable main-thread music cache stays intact.
+            const pcm = music ? { sampleRate: music.sampleRate, channels: music.channels.map(c => c.slice()) } : null;
+            const selected = new Set(project.shots.map(s => s.assetId));
+            const renderProject = { ...project, history: [], chat: [], usage: [], story: null, customTracks: [],
+              assets: project.assets.filter(a => selected.has(a.id)).map(a => ({ ...a, thumbnail: '', samples: undefined, analysis: undefined, technical: undefined })) };
+            const selectedFiles = new Map([...files].filter(([id]) => selected.has(id)));
+            candidate.postMessage({ type: 'render', project: renderProject, files: selectedFiles, track, destination, music: pcm }, pcm?.channels.map(c => c.buffer) ?? []);
+            if (signal.aborted) cancel();
+          } catch (error) {
+            // Some file-picker shims/older browsers cannot clone a handle. No render has started.
+            if ((error as Error).name === 'DataCloneError') finish(null); else finish(error as Error);
+          }
+        });
+        if (result) return result;
       }
     }
-    video.close(); audio.close(); onProgress(0.98, 'Finishing MP4');
-    await output.finalize();
-    if (writable) { await writable.close(); onProgress(1, 'Saved to your device'); return destination!.getFile(); }
-    onProgress(1, 'Your film is ready');
-    return new Blob([buffer!.buffer!], { type: 'video/mp4' });
-  } catch (error) {
-    await output.cancel().catch(() => {});
-    await writable?.abort().catch(() => {}); throw error;
-  } finally {
-    if (iterator) await iterator.return().catch(() => {});
-    input?.dispose(); photo?.close(); canvas.width = canvas.height = 1;
-  }
+  } finally { worker?.terminate(); }
+  checkAbort(signal);
+  return renderVideo(project, files, track, onProgress, signal, destination, music);
 }

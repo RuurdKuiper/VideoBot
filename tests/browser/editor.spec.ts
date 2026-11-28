@@ -45,7 +45,8 @@ test('sample trip imports real mixed media, edits, renders MP4, and reopens a pr
 });
 
 test('AAC fallback exports when native AudioEncoder is unavailable', async ({ page }) => {
-  await page.addInitScript(() => { delete (window as unknown as { AudioEncoder?: unknown }).AudioEncoder; });
+  await page.addInitScript(() => { delete (window as unknown as { AudioEncoder?: unknown }).AudioEncoder;
+    delete (window as unknown as { OffscreenCanvas?: unknown }).OffscreenCanvas; });
   await page.goto('/'); await page.getByRole('button', { name: 'Try a sample trip' }).click();
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(false);
   await page.getByRole('button', { name: 'Project settings', exact: true }).click();

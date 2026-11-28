@@ -29,6 +29,13 @@ actual user workflow.
   preserve full-image fit only for explicit essential action/subjects, not generic context.
   Cache crop evidence per selected shot; keep manual framing and locks. A single
   alternative replacement keeps the slot's duration and neighboring shots intact.
+- Performance: do not generate proxy clips. Keep transient photo/frame/music caches
+  bounded and clear them with the workspace. A Quick analysis never satisfies a
+  Thorough request; legacy results count as Thorough. Preserve budget reservations
+  across concurrent requests and do not bill requests cancelled before transmission.
+- Export probes worker support before opening output. Never automatically repeat
+  a failed render after writing starts; preserve native file transactions on cancel.
+  Keep original source audio continuous across chunk boundaries.
 - Keep duration/quality settings in the header. Do not restore the bottom
   action/settings strip or left-sidebar footer removed at the user's request.
   Workspace cleanup and storage information belong in the Project settings dialog.

@@ -48,7 +48,13 @@ test('production-size five-minute 1080p export benchmark uses only the tiny demo
     await page.getByRole('button', { name: 'Edit shot ' + i, exact: true }).click();
     await page.getByLabel('Hold for (seconds)', { exact: true }).fill(i === 4 ? '96' : '100');
     await page.getByRole('button', { name: 'Apply shot changes', exact: true }).click();
+    await expect(page.getByLabel('Hold for (seconds)', { exact: true })).toHaveValue(i === 4 ? '96' : '100');
   }
+  const projectDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download project', exact: true }).first().click();
+  const projectPath = path.resolve('artifacts/benchmark-project.json'); await (await projectDownload).saveAs(projectPath);
+  const draft = JSON.parse(await fs.readFile(projectPath, 'utf8'));
+  expect(draft.shots.reduce((n: number, s: any) => n + s.duration, 0)).toBe(300);
   await page.getByRole('button', { name: 'Finish film' }).click();
   const began = Date.now();
   await page.getByRole('button', { name: 'Render my film' }).click();

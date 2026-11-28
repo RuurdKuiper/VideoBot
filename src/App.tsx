@@ -5,16 +5,17 @@ import { Clapperboard, FolderPlus, ScanEye, BookOpen, Music2, SlidersHorizontal,
 import { TrackSchema, assetTime, captureSnapshot, defaults, dimensions, formatTime, money,
   newProject, revise, spent, stages, totalDuration, uid, undo, type Asset, type Project, type Settings, type Shot, type Stage, type Track } from './domain';
 import { analysisCache, technicalCache, clearLocalData, downloadBlob, exportProject, loadProject, readProject, saveProject, storageInfo } from './storage';
-import { assessAsset, fingerprint, inspectFile, isMedia, sampleAsset, checkAbort } from './media';
-import { analyzeAsset, analysisKey, legacyAnalysisKeys, applyEdit, chatEdit, chooseAlternative, findCrop, estimateAnalysis, OpenAIClient, planStory } from './openai';
+import { assessAsset, fingerprint, inspectFile, isMedia, sampleAsset, checkAbort, clearMediaCaches } from './media';
+import { analyzeAsset, analysisKey, analysisCacheKeys, applyEdit, chatEdit, chooseAlternative, findCrop, estimateAnalysis, OpenAIClient, planStory } from './openai';
 import { chronological, localStory, makeTimeline, musicBeats, musicReason, recommendTracks, reflow, validateTimeline } from './timeline';
-import { inspectMusic, setBeatGrid } from './audio';
+import { clearAudioCaches, inspectMusic, setBeatGrid } from './audio';
 import { exportVideo } from './render';
 import { Preview } from './Preview';
 import { MusicPreview } from './MusicPreview';
 import { applyProjectSettings, removeAsset, retimeExistingEdit, selectSoundtrack } from './project';
 import { qualityCandidates, qualityDecision } from './quality';
 import { needsSmartCrop, refreshSmartFraming, suggestFraming } from './framing';
+import { deviceLimits, Semaphore } from './performance';
 import { alternativeCandidates, replaceShot } from './alternatives';
 import { AssetDialog, Field, Modal, SettingsDialog, ShotInspector } from './Controls';
 
@@ -142,21 +143,24 @@ export default function App() {
       notify('Sample trip ready. This is a local draft; AI analysis is available when you connect a key.');
     }, 'Opening a sample trip');
   }
+  async function ensureTechnical(asset: Asset, signal: AbortSignal, depth = current.current.settings.analysisDepth) {
+    checkAbort(signal);
+    if (asset.technical && (depth === 'quick' || asset.technical.profile !== 'quick')) return;
+    const file = fileRef.current.get(asset.id);
+    const cached = await technicalCache(asset.id) ?? (depth === 'quick' ? await technicalCache(asset.id, undefined, 'quick') : undefined);
+    const technical = cached ?? (file ? await assessAsset(asset, file, signal, depth) : undefined);
+    if (technical) {
+      if (!cached) await technicalCache(asset.id, technical, depth);
+      mutate(p => ({ ...p, assets: p.assets.map(a => a.id === asset.id ? { ...a, technical } : a) }));
+    }
+  }
   async function assessQualityAll(signal: AbortSignal) {
     const candidates = current.current.assets.filter(a => a.included && a.status === 'ready');
-    for (let i = 0; i < candidates.length; i++) {
-      checkAbort(signal);
-      const asset = candidates[i];
-      if (!asset.technical) {
-        const cached = await technicalCache(asset.id), file = fileRef.current.get(asset.id);
-        const technical = cached ?? (file ? await assessAsset(asset, file, signal) : undefined);
-        if (technical) {
-          if (!cached) await technicalCache(asset.id, technical);
-          mutate(p => ({ ...p, assets: p.assets.map(a => a.id === asset.id ? { ...a, technical } : a) }));
-        }
-      }
-      setJob({ label: 'Checking capture quality locally · ' + (i + 1) + ' of ' + candidates.length, fraction: (i + 1) / candidates.length });
-    }
+    const queue = new Semaphore(deviceLimits().decoders); let complete = 0;
+    await Promise.all(candidates.map(asset => queue.run(async () => {
+      await ensureTechnical(asset, signal);
+      setJob({ label: 'Checking capture quality locally · ' + (++complete) + ' of ' + candidates.length, fraction: complete / candidates.length });
+    }, signal)));
   }
   const musicPreferences = (p: Project) => ({ style: p.settings.editStyle, duration: p.settings.duration });
   function selectAutomaticMusic(p: Project, story: NonNullable<Project['story']>) {
@@ -173,11 +177,8 @@ export default function App() {
   const buildLocal = () => { void run(createLocalDraft, 'Making a local draft'); };
   async function refineAsset(asset: Asset, api: OpenAIClient, signal: AbortSignal) {
     const file = fileRef.current.get(asset.id); if (!file) throw new Error('Relink this source file first.');
-    if (!asset.technical) {
-      const technical = await assessAsset(asset, file, signal); await technicalCache(asset.id, technical);
-      asset = { ...asset, technical };
-      mutate(p => ({ ...p, assets: p.assets.map(a => a.id === asset.id ? asset : a) }));
-    }
+    await ensureTechnical(asset, signal, 'thorough');
+    asset = current.current.assets.find(a => a.id === asset.id)!;
     const candidates = qualityCandidates(asset, current.current.settings);
     const w = candidates.sort((a, b) => b.score - a.score)[0];
     if (!w) throw new Error('No eligible moment at these quality settings. Mark the source must-use or choose Include more to inspect it.');
@@ -187,47 +188,59 @@ export default function App() {
     const samples = await sampleAsset(asset, file, 5, signal, times);
     const analysis = await analyzeAsset(api, asset, samples, current.current.settings, signal, asset.analysis);
     await analysisCache(analysis.key, analysis);
-    mutate(p => ({ ...p, assets: p.assets.map(a => a.id === asset.id ? { ...a, samples, analysis } : a) }));
+    mutate(p => ({ ...p, assets: p.assets.map(a => a.id === asset.id ? { ...a, analysis } : a) }));
   }
   async function analyzeAll(signal: AbortSignal, force = false) {
     if (!key) { setKeyDialog(true); throw new Error('Connect your OpenAI key to analyze media.'); }
     const candidates = current.current.assets.filter(a => a.included && a.status === 'ready');
     if (!candidates.length) throw new Error('Import some media first.');
     setStage('analysis');
-    await assessQualityAll(signal);
-    const api = client(); let index = 0, complete = 0, failure: unknown = null;
+    const controller = new AbortController(), taskSignal = AbortSignal.any([signal, controller.signal]);
+    const depth = current.current.settings.analysisDepth;
+    const qualityQueue = new Semaphore(deviceLimits().decoders);
+    // Start local inspection independently so network waits never hold the decode queue.
+    let inspected = 0, index = 0, complete = 0, failure: unknown = null;
+    const progress = () => setJob({ label: 'Capture checks ' + inspected + '/' + candidates.length + ' · Understood ' + complete + '/' + candidates.length,
+      fraction: (inspected * .3 + complete * .7) / candidates.length });
+    const inspections = candidates.map(a => qualityQueue.run(async () => {
+      await ensureTechnical(a, taskSignal, depth); inspected++; progress();
+    }, taskSignal).then(() => null, error => error));
+    const api = client();
     const worker = async () => {
       while (index < candidates.length && !failure) {
-        const candidate = candidates[index++];
-        const asset = current.current.assets.find(a => a.id === candidate.id)!;
+        const candidateIndex = index++, candidate = candidates[candidateIndex];
         try {
-          checkAbort(signal);
-          if (!qualityCandidates(asset, current.current.settings).length) { complete++; continue; }
+          const inspectionError = await inspections[candidateIndex];
+          if (inspectionError) throw inspectionError;
+          checkAbort(taskSignal);
+          const asset = current.current.assets.find(a => a.id === candidate.id)!;
+          if (!qualityCandidates(asset, current.current.settings).length) { complete++; progress(); continue; }
           const cacheKey = analysisKey(asset, current.current.settings);
-          const keys = [cacheKey, ...legacyAnalysisKeys(asset, current.current.settings)];
+          const keys = analysisCacheKeys(asset, current.current.settings);
           let cached = force ? undefined : keys.includes(asset.analysis?.key ?? '') ? asset.analysis : undefined;
           if (!force && !cached) for (const key of keys) { cached = await analysisCache(key); if (cached) break; }
           if (cached) mutate(p => ({ ...p, assets: p.assets.map(a => a.id === asset.id ? { ...a, analysis: cached } : a) }));
           else {
             const file = fileRef.current.get(asset.id);
             if (!file) throw new Error('Relink your source files before analyzing.');
-            const samples = await sampleAsset(asset, file, current.current.settings.samples, signal, undefined, current.current.settings);
-            const analysis = await analyzeAsset(api, asset, samples, current.current.settings, signal);
+            const samples = await sampleAsset(asset, file, current.current.settings.analysisDepth === 'quick' ? Math.min(3, current.current.settings.samples) : current.current.settings.samples, taskSignal, undefined, current.current.settings);
+            const analysis = await analyzeAsset(api, asset, samples, current.current.settings, taskSignal);
             await analysisCache(cacheKey, analysis);
-            mutate(p => ({ ...p, assets: p.assets.map(a => a.id === asset.id ? { ...a, samples, analysis } : a) }));
+            mutate(p => ({ ...p, assets: p.assets.map(a => a.id === asset.id ? { ...a, analysis } : a) }));
           }
           complete++;
-          setJob({ label: 'Finding your best moments · ' + complete + ' of ' + candidates.length, fraction: complete / candidates.length });
-        } catch (error) { failure = error; }
+          progress();
+        } catch (error) { if (!failure) failure = error; controller.abort(); }
       }
     };
-    await Promise.all([worker(), worker()]);
+    await Promise.all(Array.from({ length: current.current.settings.analysisConcurrency || deviceLimits().requests }, () => worker()));
+    await Promise.all(inspections);
     if (failure) throw failure;
   }
   async function makeAIStory(signal: AbortSignal, force = false) {
     await analyzeAll(signal, force);
     const api = client();
-    const refine = current.current.assets.filter(a => a.included && a.kind === 'video' && a.duration > 12 && a.analysis && !a.analysis.refined).slice(0, 2);
+    const refine = current.current.assets.filter(a => a.included && a.kind === 'video' && a.duration > 12 && a.analysis && !a.analysis.refined && current.current.settings.analysisDepth === 'thorough').sort((a, b) => Number(b.mustUse) - Number(a.mustUse) || (b.analysis!.quality - a.analysis!.quality)).slice(0, 2);
     for (const asset of refine) {
       setJob({ label: 'Taking a closer look at a promising moment', fraction: 0.5 });
       await refineAsset(asset, api, signal);
@@ -520,7 +533,7 @@ export default function App() {
                 <img src={a.thumbnail} alt=""/><span>{i + 1}{s.locked && <Lock size={11}/>}</span><small>{s.duration.toFixed(1)}s</small>
               </button>;
             })}</div><Waveform track={track} duration={duration} offset={project.musicOffset}/></>}
-          {shot && <ShotInspector shot={shot} asset={project.assets.find(a => a.id === shot.assetId)!} settings={project.settings} save={saveShot} disabled={!!job}
+          {shot && <ShotInspector key={shot.id} shot={shot} asset={project.assets.find(a => a.id === shot.assetId)!} settings={project.settings} save={saveShot} disabled={!!job}
             alternative={() => autoAlternative(shot.id)} refineCrop={() => refineCrop(shot.id)}
             unlock={() => { mutate(p => revise(p, { shots: p.shots.map(s => s.id === shot.id ? { ...s, locked: !s.locked } : s) }, 'Shot lock')); }}
             remove={() => { mutate(p => revise(p, { shots: reflow(p.shots.filter(s => s.id !== shot.id)) }, 'Remove shot')); setSelectedShot(null); invalidateOutput(); }}/>}
@@ -568,7 +581,7 @@ export default function App() {
       storageLabel={storage} clearWorkspace={() => {
         if (!window.confirm('Clear the locally saved project, analysis cache, and uploaded music? Original media files are untouched.')) return;
         setSettingsDialog(false); setSettingsRefresh(false);
-        void run(async () => { await clearLocalData(); commit(newProject()); syncFiles(new Map()); invalidateOutput(); setKey(''); setStage('import'); setStorage(''); }, 'Clearing local workspace');
+        void run(async () => { await clearLocalData(); clearMediaCaches(); clearAudioCaches(); commit(newProject()); syncFiles(new Map()); invalidateOutput(); setKey(''); setStage('import'); setStorage(''); }, 'Clearing local workspace');
       }}/>}
     {refreshDialog && <Modal title="Refresh your film" close={() => setRefreshDialog(false)}>
       <p>New memories or a different direction? Update the film while keeping locked moments and your chosen soundtrack.</p>

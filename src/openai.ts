@@ -6,13 +6,19 @@ import { checkAbort } from './media';
 import { qualityCandidates, outputScale } from './quality';
 import { analysisRules, storyRules, chatRules, framingRules } from './editorial';
 import { selectSoundtrack } from './project';
+import { abortableDelay, deviceLimits, Semaphore } from './performance';
 import type { Alternative } from './alternatives';
 
 export class BudgetError extends Error {}
 export class OpenAIClient {
   private reserved = 0;
+  private network: Semaphore;
+  private parallel: number;
+  private cooldown = 0;
   constructor(private key: string, private settings: Settings, private getSpent: () => number,
-    private onUsage: (usage: Usage) => void) {}
+    private onUsage: (usage: Usage) => void) {
+      this.parallel = settings.analysisConcurrency || deviceLimits().requests; this.network = new Semaphore(this.parallel);
+    }
   async request<T>(purpose: string, schema: z.ZodType<T>, instructions: string, text: string,
     images: Sample[] = [], planner = false, signal?: AbortSignal, maxOutput = 1800): Promise<T> {
     if (!this.key.trim()) throw new Error('Connect your OpenAI key to use AI. You can also create a local draft without AI.');
@@ -30,11 +36,13 @@ export class OpenAIClient {
     delete jsonSchema.$schema;
     let accounted = false, uncertainBilling = false;
     try {
-      for (let attempt = 0; attempt < 2; attempt++) {
+      for (let attempt = 0; attempt < 3; attempt++) {
         checkAbort(signal);
-        let response: Response;
+        let response: Response, sent = false;
         try {
-          response = await fetch('https://api.openai.com/v1/responses', {
+          response = await this.network.run(async () => {
+            await abortableDelay(Math.max(0, this.cooldown - Date.now()), signal); checkAbort(signal); sent = true;
+            return fetch('https://api.openai.com/v1/responses', {
             method: 'POST', headers: { Authorization: 'Bearer ' + this.key, 'Content-Type': 'application/json' }, signal,
             body: JSON.stringify({ model, store: false, instructions,
               input: [{ role: 'user', content: [{ type: 'input_text', text },
@@ -45,17 +53,19 @@ export class OpenAIClient {
               text: { format: { type: 'json_schema', name: 'videobot_result', strict: true, schema: jsonSchema } },
             }),
           });
+          }, signal);
         } catch (error) {
           // A lost response can still have been billed. Reserve conservatively rather than silently retrying it.
-          this.onUsage({ id: uid(), at: new Date().toISOString(), purpose: purpose + ' (response unavailable)',
-            model, input: 0, output: 0, cost: reserve, estimated: true }); accounted = true; throw error;
+          if (sent) { this.onUsage({ id: uid(), at: new Date().toISOString(), purpose: purpose + ' (response unavailable)',
+            model, input: 0, output: 0, cost: reserve, estimated: true }); accounted = true; }
+          throw error;
         }
-        if (response.status === 429 && attempt === 0) {
-          await new Promise<void>((resolve, reject) => {
-            const abort = () => { clearTimeout(timer); reject(new DOMException('Cancelled', 'AbortError')); };
-            const timer = setTimeout(() => { signal?.removeEventListener('abort', abort); resolve(); }, 800);
-            signal?.addEventListener('abort', abort, { once: true });
-          });
+        if (response.status === 429 && attempt < 2) {
+          if (!this.settings.analysisConcurrency) this.network.resize(this.parallel = Math.max(1, Math.floor(this.parallel / 2)));
+          const retry = response.headers.get('retry-after');
+          const delay = retry && Number.isFinite(Number(retry)) ? Number(retry) * 1000
+            : retry && Number.isFinite(Date.parse(retry)) ? Date.parse(retry) - Date.now() : 800 * 2 ** attempt;
+          this.cooldown = Math.max(this.cooldown, Date.now() + Math.max(100, Math.min(60000, delay)));
           continue;
         }
         if (!response.ok) {
@@ -94,12 +104,15 @@ export class OpenAIClient {
   }
 }
 export const analysisKey = (asset: Asset, settings: Settings) =>
-  ['analysis-v5-crop', asset.id, settings.visionModel, settings.samples, '768-low'].join(':');
+  [settings.analysisDepth === 'quick' ? 'analysis-v5-quick' : 'analysis-v5-crop', asset.id, settings.visionModel, settings.samples, '768-low'].join(':');
 export const legacyAnalysisKey = (asset: Asset, settings: Settings) =>
   ['analysis-v3-adaptive', asset.id, settings.visionModel, settings.samples, '768-low'].join(':');
-export const legacyAnalysisKeys = (asset: Asset, settings: Settings) => [
+export const legacyAnalysisKeys = (asset: Asset, settings: Settings) => settings.analysisDepth === 'quick' ? [] : [
   ['analysis-v4-editorial', asset.id, settings.visionModel, settings.samples, '768-low'].join(':'), legacyAnalysisKey(asset, settings),
 ];
+export const analysisCacheKeys = (asset: Asset, settings: Settings): string[] => settings.analysisDepth === 'quick'
+  ? [analysisKey(asset, settings), ...analysisCacheKeys(asset, { ...settings, analysisDepth: 'thorough' })]
+  : [analysisKey(asset, settings), ...legacyAnalysisKeys(asset, settings)];
 export async function analyzeAsset(client: OpenAIClient, asset: Asset, samples: Sample[], settings: Settings,
   signal?: AbortSignal, prior?: Analysis): Promise<Analysis> {
   const result = await client.request('Analyze ' + asset.kind, AnalysisResponseSchema, analysisRules,
@@ -265,8 +278,8 @@ export function applyEdit(project: Project, expectedRevision: number, edit: Edit
 }
 export const estimateAnalysis = (project: Project) => {
   const s = project.settings;
-  return project.assets.filter(a => a.included && !a.analysis).reduce((n, a) =>
-    n + ((a.kind === 'photo' ? 1 : s.samples) * 8192 * s.visionInputPrice + 3000 * s.visionOutputPrice) / 1e6 * 1.5, 0)
+  return project.assets.filter(a => a.included && !analysisCacheKeys(a, s).includes(a.analysis?.key ?? '')).reduce((n, a) =>
+    n + ((a.kind === 'photo' ? 1 : s.analysisDepth === 'quick' ? Math.min(3, s.samples) : s.samples) * 8192 * s.visionInputPrice + 3000 * s.visionOutputPrice) / 1e6 * 1.5, 0)
     + (30000 * s.plannerInputPrice + 12000 * s.plannerOutputPrice) / 1e6 * 1.5;
 };
 export { spent, ProposalSchema };

@@ -58,6 +58,26 @@ describe('OpenAI request allowance and metering', () => {
     expect(JSON.parse(body).reasoning).toEqual({ effort: 'none' });
     expect(JSON.parse(body).text.format.strict).toBe(true);
   });
+  it('backs off on rate limits without billing rejected attempts', async () => {
+    const entries: Usage[] = [];
+    const fetch = vi.fn().mockResolvedValueOnce(new Response('{}', { status: 429, headers: { 'Retry-After': '.01' } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ status: 'completed', usage: { input_tokens: 10, output_tokens: 10 },
+        output: [{ content: [{ type: 'output_text', text: '{"message":"done"}' }] }] })));
+    vi.stubGlobal('fetch', fetch);
+    const client = new OpenAIClient('test-key', defaults, () => 0, u => entries.push(u));
+    expect(await client.request('test', schema, '', '')).toEqual({ message: 'done' });
+    expect(fetch).toHaveBeenCalledTimes(2); expect(entries).toHaveLength(1); expect(entries[0].estimated).toBeUndefined();
+  });
+  it('cancels a rate-limit wait without charging for a request never sent', async () => {
+    const entries: Usage[] = [], controller = new AbortController();
+    const fetch = vi.fn(async () => new Response('{}', { status: 429, headers: { 'Retry-After': '5' } }));
+    vi.stubGlobal('fetch', fetch);
+    const client = new OpenAIClient('test-key', defaults, () => 0, u => entries.push(u));
+    const result = client.request('test', schema, '', '', [], false, controller.signal);
+    setTimeout(() => controller.abort(), 20);
+    await expect(result).rejects.toHaveProperty('name', 'AbortError');
+    expect(entries).toHaveLength(0); expect(fetch).toHaveBeenCalledTimes(1);
+  });
   it('retains conservative metering if an accepted response cannot be read', async () => {
     const entries: Usage[] = [];
     vi.stubGlobal('fetch', vi.fn(async () => new Response('invalid JSON')));

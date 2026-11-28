@@ -149,7 +149,12 @@ test('parallel media analysis handles every asset and a repeat uses the cache', 
 
 test('automatic creation and story refresh prepare a complete edit without encoding until explicitly rendered', async ({ page }) => {
   await page.addInitScript(() => {
-    (window as any).__encodedFrames = 0;
+    (window as any).__encodedFrames = 0; (window as any).__renderStarts = 0;
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function(message: any, ...args: any[]) {
+      if (message?.type === 'render') (window as any).__renderStarts++;
+      return (post as any).call(this, message, ...args);
+    };
     const encode = VideoEncoder.prototype.encode;
     VideoEncoder.prototype.encode = function(...args: Parameters<typeof encode>) {
       (window as any).__encodedFrames++; return encode.apply(this, args);
@@ -204,7 +209,7 @@ test('automatic creation and story refresh prepare a complete edit without encod
   await page.locator('.waveform').screenshot({ path: 'artifacts/interface-target-beats.png' });
   expect(draft.musicId).toBe('acoustic'); expect(draft.musicChosenByUser).toBe(false);
   expect(draft.shots.at(-1).timelineStart + draft.shots.at(-1).duration).toBe(4);
-  expect(await page.evaluate(() => (window as any).__encodedFrames)).toBe(0);
+  expect(await page.evaluate(() => (window as any).__encodedFrames + (window as any).__renderStarts)).toBe(0);
   // Reopen compatible v4 analyses which had only blanket preserve advice. Only selected crops need new AI evidence.
   const legacy = structuredClone(draft);
   for (const a of legacy.assets) {
@@ -222,18 +227,18 @@ test('automatic creation and story refresh prepare a complete edit without encod
   await expect(page.locator('.job-banner')).toHaveCount(0);
   expect(calls).toBe(5); // Only the story: matching orientations need no paid crop refinement.
   expect((await snapshot(page, 'automatic-legacy-crops')).shots.every((s: any) => s.fit === 'contain' && s.cropZoom === 1)).toBe(true);
-  expect(await page.evaluate(() => (window as any).__encodedFrames)).toBe(0);
+  expect(await page.evaluate(() => (window as any).__encodedFrames + (window as any).__renderStarts)).toBe(0);
   await page.getByRole('button', { name: 'Refresh film', exact: true }).click();
   await page.getByRole('button', { name: 'Update story & preview', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'A film that feels like you.' })).toBeVisible();
   await expect(page.locator('.job-banner')).toHaveCount(0);
   expect(calls).toBe(6); // Cached media; only the storyboard was requested again.
-  expect(await page.evaluate(() => (window as any).__encodedFrames)).toBe(0);
+  expect(await page.evaluate(() => (window as any).__encodedFrames + (window as any).__renderStarts)).toBe(0);
   await page.getByRole('button', { name: 'Finish film', exact: true }).click();
-  expect(await page.evaluate(() => (window as any).__encodedFrames)).toBe(0);
+  expect(await page.evaluate(() => (window as any).__encodedFrames + (window as any).__renderStarts)).toBe(0);
   await page.getByRole('button', { name: 'Render my film', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Worth watching again.' })).toBeVisible({ timeout: 60000 });
-  expect(await page.evaluate(() => (window as any).__encodedFrames)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => (window as any).__encodedFrames + (window as any).__renderStarts)).toBeGreaterThan(0);
 });
 
 test('auto choose alternative replaces one shot, supports AI or local selection, Undo and locks', async ({ page }) => {
@@ -270,8 +275,8 @@ test('auto choose alternative replaces one shot, supports AI or local selection,
   await page.getByLabel('OpenAI API key', { exact: true }).fill('controlled-test-key');
   await page.getByRole('button', { name: 'Use this key', exact: true }).click();
   await alternative.click(); await expect(page.locator('.job-banner')).toHaveCount(0);
-  expect(calls).toBe(2); await expect(page.getByLabel('Caption', { exact: true })).toHaveValue('Another memory');
-  expect((await snapshot(page, 'alternative-ai-usage')).usage).toHaveLength(2);
+  expect(calls).toBe(1); await expect(page.getByLabel('Caption', { exact: true })).toHaveValue('Another memory');
+  expect((await snapshot(page, 'alternative-ai-usage')).usage).toHaveLength(1);
   await page.getByRole('button', { name: 'Lock shot', exact: true }).click();
   await expect(alternative).toBeDisabled();
 });

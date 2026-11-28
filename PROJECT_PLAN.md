@@ -486,3 +486,19 @@ The field guide's implementation appendix contains detailed candidate fields, tr
 - [x] Consider subject-centered crops only for differing orientations; retain essential-action/subjects safeguards and manual/locked overrides.
 - [x] Skip paid crop refinement for matching orientations, including automatic preparation and replacement shots; align AI instructions and the refinement control with this policy.
 - [x] Recompute existing unlocked automatic framing through the shared refresh path.
+
+## 20. Performance without proxy media
+
+User approved all proposed optimizations except generating proxy video files. Originals remain the editing/export source.
+
+- [x] Bound and reuse decoded photo/sample caches; share small frames between passes and cap local worker/decode concurrency.
+- [x] Pipeline local quality and AI analysis with adaptive/manual request concurrency; retain cancellation, cache checkpoints, and the project allowance.
+- [x] Add Quick/Thorough analysis, profile-aware caches, and selective deeper inspection of promising longer videos.
+- [x] Preload the next preview source, avoid repeated drift seeks, and stop unchanged paused redraws.
+- [x] Retain source-audio readers across export chunks; overlap bounded video/audio preparation and respect encoder backpressure.
+- [x] Render in an OffscreenCanvas worker when supported, with safe main-thread fallback and direct-to-file/cancellation support.
+- [x] Verify semantic/export correctness, bounded resource lifecycle, playback/seeking, cancellation and old projects; document measured limits. Publish through the normal Pages workflow after checks.
+
+Implementation details: transient decoded-photo cache 96 MiB/six entries; analysis photo blobs 24 MiB/250 entries; sample batches 24 MiB/120 entries and individual video frames 24 MiB/500 entries; music buffers 128 MiB/two entries and blobs 96 MiB/three entries. Oversized cache entries are not retained. Preview retains at most current/next sources; export prepares one video frame and one audio chunk ahead. Detailed sample images are no longer retained in project metadata/autosaves. Browser feature probes and native file transactions remain part of export correctness.
+
+Validation: 70 unit tests and all 24 default Chrome browser tests passed (one extended benchmark skipped there and passed separately). Five-minute 1080p output is exactly 300.000 seconds; fixture frame/audio reference checks pass. No paid API calls or proxy media were used. Publication is recorded by the commit and Pages workflow.

@@ -21,13 +21,19 @@ The app has no server runtime. The local .env key is used only by optional devel
 ## Create a film
 
 1. **Import:** select local files or a folder. Up to 500 items are supported. Enter your creative brief in the compact row directly above the loaded media grid. Use the header to change target duration, resolution, and other project settings. Inspect a media card to correct uncertain capture dates, include/exclude it, or mark it as must-use. The top-right cross removes it from the project and removes its timeline uses; original files stay untouched. Undo restores the media and edit.
-2. **Analysis:** free local checks estimate clarity, extreme exposure, usable ranges and image-motion stability from short adjacent-frame sequences. AI sees resized photos and selected video samples; longer clips can receive a closer pass. Inspect quality evidence, mark favorites must-use, or choose Include more to override screening. Routine Luna analysis disables reasoning and returns compact structured results to avoid spending its response allowance on hidden reasoning. Results are cached.
+2. **Analysis:** free local checks estimate clarity, extreme exposure, usable ranges and image-motion stability from short adjacent-frame sequences. AI sees resized photos and selected video samples; longer clips can receive a closer pass. Inspect quality evidence, mark favorites must-use, or choose Include more to override screening. Routine Luna analysis disables reasoning and returns compact structured results to avoid spending its response allowance on hidden reasoning. Results are cached. Choose **Project settings → Analysis depth**: Thorough is the default; Quick samples fewer video sequences and sends at most three initial frames per video. Quick can miss brief shake or action. Thorough results can satisfy Quick requests; Quick results are upgraded when you choose Thorough.
 3. **Story:** review a visual story and chronological chapters. The AI gets relevant editing rules: purposeful shots, cleaner equivalent takes, varied supported framing, readable actions and an honest opening/ending. Choose cinematic, energetic or reflective style in settings.
 4. **Music:** VideoBot selects available music using the story mood and track metadata. Choose from seven supplied tracks or your uploads; **Choose for me** makes a local recommendation without AI. Manual choices are preserved. Beat estimates can be corrected using BPM and first-beat controls.
 5. **Edit:** inspect target beats below the music waveform (the same estimated grid used for cut timing), preview the shared timeline, select shots, adjust trims/captions/framing/sound, or lock moments. Ask the editor for changes. Undo restores earlier editing decisions.
 6. **Your film:** render and download an H.264/AAC MP4. Larger exports can write directly to a chosen file in supporting browsers.
 
 **Create automatically** runs analysis, story planning, soundtrack selection, and timing, then opens the editable preview for review. Your explicit soundtrack choice and locked moments are respected. Choose **Finish film → Render my film** when you’re ready to create the downloadable MP4.
+
+Local capture checks and AI requests overlap, with a small device-dependent decode/feature-worker pool. **AI models and cost estimates → Concurrent AI requests** defaults to Automatic (two or four); it reduces concurrency after rate limits. A manual limit of one to six is available. Completed results and cost accounting are retained on cancellation/failure.
+
+Preview keeps the next shot ready, uses the video source clock during playback, and stops repainting an unchanged paused image. Bounded memory caches reuse decoded photos, analysis-sized photo images, sampled video frames and music. **No proxy videos are generated**; preview and export use originals. Clearing the local workspace also clears these transient caches.
+
+Export uses an OffscreenCanvas worker when supported, with a main-thread fallback before rendering starts. Persistent source-audio readers and one-frame/one-audio-chunk lookahead reduce repeated setup and overlap work while respecting encoder backpressure. Worker rendering improves responsiveness; it is not a promise of faster encoding on every device. Original sound, trims, orientation, captions and direct-to-file export share the same engine.
 
 **Refresh film** is available in the header:
 
@@ -125,7 +131,9 @@ VIDEOBOT_BASE_PATH=/VideoBot/ npm run build
 | src/openai.ts | Structured AI calls, usage reservations, story/chat validation |
 | src/timeline.ts | Chronological selection, source bounds, musical timing |
 | src/audio.ts | Uploaded music inspection and chunked source/music mixing |
-| src/render.ts / Preview.tsx | Shared composition, preview transport, MP4 encoding |
+| src/composition.ts / Preview.tsx | Shared frame composition and preloaded preview transport |
+| src/render.ts / render-engine.ts / render.worker.ts | Worker/fallback orchestration and bounded MP4 rendering |
+| src/performance.ts | Memory bounds, device limits, cancellation and concurrency queues |
 | src/storage.ts | Local persistence, project files, and downloads |
 | src/App.tsx / Controls.tsx | Six-stage workflow and editor controls |
 

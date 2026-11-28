@@ -13,6 +13,8 @@ export const SettingsSchema = z.object({
   musicVolume: z.number().min(0).max(1), originalVolume: z.number().min(0).max(1),
   fade: z.number().min(0).max(5), budget: z.number().min(0).max(100),
   samples: z.number().int().min(2).max(12),
+  analysisDepth: z.enum(['quick', 'thorough']).default('thorough'),
+  analysisConcurrency: z.number().int().min(0).max(6).default(0),
   visionModel: z.string().min(1).max(100), plannerModel: z.string().min(1).max(100),
   visionInputPrice: z.number().min(0), visionOutputPrice: z.number().min(0),
   plannerInputPrice: z.number().min(0), plannerOutputPrice: z.number().min(0),
@@ -26,7 +28,7 @@ export const defaults: Settings = {
   fit: 'auto', musicVolume: 0.65, originalVolume: 0.3, fade: 1.5, budget: 1,
   samples: 4, visionModel: 'gpt-6-luna', plannerModel: 'gpt-6.2-sol',
   visionInputPrice: 0.1, visionOutputPrice: 0.5, plannerInputPrice: 2, plannerOutputPrice: 10,
-  editStyle: 'cinematic', qualityPreference: 'balanced',
+  editStyle: 'cinematic', qualityPreference: 'balanced', analysisDepth: 'thorough', analysisConcurrency: 0,
 };
 export const QualityWindowSchema = z.object({
   id: z.string(), start: z.number().min(0), end: z.number().min(0),
@@ -37,6 +39,7 @@ export const QualityWindowSchema = z.object({
   validPairs: z.number().int().min(0), totalPairs: z.number().int().min(0),
 });
 export const TechnicalQualitySchema = z.object({
+  profile: z.enum(['quick', 'thorough']).optional(),
   version: z.literal(1), inspectedFrames: z.number().int().min(0),
   windows: z.array(QualityWindowSchema).max(40),
 });

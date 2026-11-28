@@ -5,22 +5,28 @@ import { validateTimeline } from './timeline';
 const database = () => openDB('videobot', 1, { upgrade(db) {
   db.createObjectStore('projects'); db.createObjectStore('analysis'); db.createObjectStore('music');
 } });
+function withoutSamples(project: Project): Project {
+  return { ...project, assets: project.assets.map(({ samples: _samples, ...asset }) => asset),
+    history: project.history.map(snapshot => ({ ...snapshot,
+      ...(snapshot.removedAssets ? { removedAssets: snapshot.removedAssets.map(({ asset: { samples: _samples, ...asset }, index }) => ({ asset, index })) } : {}),
+    })) };
+}
 export async function saveProject(project: Project) {
   const db = await database();
-  const safe = ProjectSchema.parse(project);
+  const safe = withoutSamples(ProjectSchema.parse(project));
   await db.put('projects', safe, 'current'); db.close();
 }
 export async function loadProject(): Promise<Project | null> {
   const db = await database(); const data = await db.get('projects', 'current'); db.close();
-  return data ? ProjectSchema.parse(data) : null;
+  return data ? withoutSamples(ProjectSchema.parse(data)) : null;
 }
 export async function analysisCache(key: string, value?: Analysis): Promise<Analysis | undefined> {
   const db = await database();
   if (value) await db.put('analysis', value, key);
   const result = value ?? await db.get('analysis', key); db.close(); return result;
 }
-export async function technicalCache(id: string, value?: TechnicalQuality): Promise<TechnicalQuality | undefined> {
-  const db = await database(), key = 'technical-v1:' + id;
+export async function technicalCache(id: string, value?: TechnicalQuality, profile: 'quick' | 'thorough' = 'thorough'): Promise<TechnicalQuality | undefined> {
+  const db = await database(), key = (profile === 'quick' ? 'technical-v1-quick:' : 'technical-v1:') + id;
   try {
     if (value) await db.put('analysis', TechnicalQualitySchema.parse(value), key);
     const result = value ?? await db.get('analysis', key);
@@ -46,7 +52,7 @@ export function downloadBlob(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 export function exportProject(project: Project) {
-  const safe = ProjectSchema.parse(project);
+  const safe = withoutSamples(ProjectSchema.parse(project));
   safe.assets = safe.assets.map(({ samples: _samples, ...asset }) => asset);
   safe.history = safe.history.map(snapshot => ({
     ...snapshot,
@@ -60,5 +66,5 @@ export async function readProject(file: File): Promise<Project> {
   const parsed = ProjectSchema.parse(JSON.parse(await file.text()));
   const errors = validateTimeline(parsed.shots, parsed.assets, parsed.settings.chronological);
   if (errors.length) throw new Error(errors.join(' '));
-  return parsed;
+  return withoutSamples(parsed);
 }
