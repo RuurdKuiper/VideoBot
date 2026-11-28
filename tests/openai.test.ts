@@ -37,7 +37,7 @@ describe('OpenAI request allowance and metering', () => {
     const entries: Usage[] = [];
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ status: 'incomplete', usage: { input_tokens: 1000, output_tokens: 2000 }, output: [] }))));
     const client = new OpenAIClient('test-key', defaults, () => 0, u => entries.push(u));
-    await expect(client.request('test', schema, '', '')).rejects.toThrow('output limit');
+    await expect(client.request('test', schema, '', '')).rejects.toThrow('response allowance');
     expect(entries[0].cost).toBeCloseTo(0.0011);
   });
   it('charges a conservative estimate for an uncertain network outcome instead of retrying it', async () => {
@@ -55,6 +55,7 @@ describe('OpenAI request allowance and metering', () => {
     await client.request('test', schema, '', '');
     const body = String((fetch.mock.calls[0] as any)[1].body);
     expect(body).not.toContain('test-key'); expect(JSON.parse(body).store).toBe(false);
+    expect(JSON.parse(body).reasoning).toEqual({ effort: 'none' });
     expect(JSON.parse(body).text.format.strict).toBe(true);
   });
   it('retains conservative metering if an accepted response cannot be read', async () => {

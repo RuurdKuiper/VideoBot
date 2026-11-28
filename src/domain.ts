@@ -74,7 +74,10 @@ export const AnalysisSchema = z.object({
   quality: z.number().min(0).max(1), highlights: z.array(HighlightSchema).max(12),
   framing: FramingSchema.optional(),
 });
-export const AnalysisResponseSchema = AnalysisSchema.extend({ framing: FramingResponseSchema });
+export const AnalysisResponseSchema = AnalysisSchema.extend({ framing: FramingResponseSchema,
+  summary: z.string().max(400), tags: z.array(z.string().max(60)).max(8),
+  highlights: z.array(HighlightSchema.extend({ description: z.string().max(180) })).max(3),
+});
 export type Analysis = z.infer<typeof AnalysisSchema> & { key: string; model: string; refined?: boolean };
 export type Sample = { time: number; image: string; quality: number };
 export const AssetSchema = z.object({

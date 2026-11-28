@@ -195,6 +195,13 @@ test('automatic creation and story refresh prepare a complete edit without encod
   const draft = await snapshot(page, 'automatic-review');
   expect(draft.assets.every((a: any) => a.analysis && a.technical)).toBe(true);
   expect(draft.story.title).toBe('A trip ready for review'); expect(draft.shots).toHaveLength(3);
+  await expect(page.getByRole('img', { name: 'Target beats used to time cuts', exact: true })).toBeVisible();
+  expect(await page.locator('.beat-grid line').count()).toBeGreaterThan(0);
+  await expect(page.locator('.wave-label svg')).toHaveCount(0);
+  const titleBox = await page.locator('.wave-label > span').boundingBox();
+  const bpmBox = await page.locator('.wave-label > small').boundingBox();
+  expect(bpmBox!.x - titleBox!.x - titleBox!.width).toBeLessThan(20);
+  await page.locator('.waveform').screenshot({ path: 'artifacts/interface-target-beats.png' });
   expect(draft.musicId).toBe('acoustic'); expect(draft.musicChosenByUser).toBe(false);
   expect(draft.shots.at(-1).timelineStart + draft.shots.at(-1).duration).toBe(4);
   expect(await page.evaluate(() => (window as any).__encodedFrames)).toBe(0);

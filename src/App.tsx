@@ -588,14 +588,17 @@ function Empty({ icon, title, text, action, label, disabled }: { icon: React.Rea
 function Waveform({ track, duration, offset }: { track?: Track; duration: number; offset: number }) {
   const beats = musicBeats(track, duration, offset);
   return <div className="waveform" aria-label="Music waveform and beat markers">
-    <div className="wave-label"><Music2 size={14}/><span>{track?.title || 'Original sound'}</span><small>{track?.bpm ? track.bpm + ' BPM' : ''}</small></div>
-    <svg viewBox="0 0 1000 45" preserveAspectRatio="none" role="img" aria-label="Beat grid on the final film timeline">
+    <div className="wave-label"><span>{track?.title || 'Original sound'}</span><small>{track?.bpm ? track.bpm + ' BPM' : ''}</small></div>
+    <svg viewBox="0 0 1000 45" preserveAspectRatio="none" role="img" aria-label="Music waveform on the final film timeline">
       {track?.waveform?.length && Array.from({ length: 240 }, (_, i) => {
         const cycle = track.musicalDuration || track.duration, t = (i / 240 * duration + offset) % cycle;
         const value = track.waveform![Math.floor(t / cycle * track.waveform!.length)] || 0;
         return <rect key={i} x={i * 1000 / 240} y={22 - value * 18} width="2.5" height={Math.max(1, value * 36)} rx="1"/>;
       })}
-      {beats.map((b, i) => <line key={i} x1={b / Math.max(0.01, duration) * 1000} x2={b / Math.max(0.01, duration) * 1000} y1="0" y2="45" className={i % 4 === 0 ? 'bar-beat' : 'beat'}/>)}
+    </svg>
+    <div className="beat-caption">Target beats <span>Estimated grid used for cut timing</span></div>
+    <svg className="beat-grid" viewBox="0 0 1000 24" preserveAspectRatio="none" role="img" aria-label="Target beats used to time cuts">
+      {beats.map((b, i) => <line key={i} x1={b / Math.max(.01, duration) * 1000} x2={b / Math.max(.01, duration) * 1000} y1={i % 4 === 0 ? 1 : 9} y2="23" className={i % 4 === 0 ? 'bar-beat' : 'beat'}><title>{b.toFixed(2)} seconds</title></line>)}
     </svg><div className="timeline-ruler"><span>0:00</span><span>{formatTime(duration / 2)}</span><span>{formatTime(duration)}</span></div>
   </div>;
 }

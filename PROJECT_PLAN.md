@@ -473,3 +473,9 @@ The field guide's implementation appendix contains detailed candidate fields, tr
 - [x] Update the chosen shot's grounded caption/reason, clear obsolete action constraints from the replaced moment, update storyboard/chapter references, invalidate old output, and provide Undo. Keep soundtrack choices and overall timing.
 - [x] If no alternative fits or the AI finds no suitable scene, keep the existing edit and explain the constraint.
 - [x] Verify replacement/Undo, unchanged neighbors/music/duration, source windows, chronology, must-use, disabled locks, cache-aware crop refinement and manual rendering. Avoid immediately recycling recently rejected alternatives. Local evidence: 63 unit tests and the 17-test default browser suite; the opt-in encoding benchmark remains separate.
+
+## 18. Analysis allowance, beat visibility and Apple Photos
+
+- Routine GPT-6 Luna requests explicitly disable reasoning; stronger story requests keep their existing reasoning behavior. Compact analysis inputs retain only useful candidate IDs, times and motion confidence. Responses are bounded to a short summary, eight tags and three highlights, with a 3000-token output allowance and corresponding cost reservations.
+- Edit shows an explicit target-beat lane below the waveform, using the same offset/loop-adjusted musicBeats values as the timing solver. Track title/BPM sit together on the left; the stretched musical-note SVG is removed.
+- Rechecked Apple documentation: CloudKit JS provides app-container databases, while PhotoKit provides native Photos/iCloud access. The Python pyicloud route requires a separate runtime and account/session handling; do not add a misleading browser-only login. A native/local companion or Python service is an optional architecture extension, not part of the static Pages app.

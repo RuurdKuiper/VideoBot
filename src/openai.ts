@@ -41,6 +41,7 @@ export class OpenAIClient {
                 ...images.flatMap(s => [{ type: 'input_text', text: 'Sample at ' + s.time.toFixed(3) + ' seconds.' },
                   { type: 'input_image', image_url: s.image, detail: 'low' }])] }],
               max_output_tokens: maxOutput,
+              ...(!planner && /^gpt-6(?:\.\d+)?-luna(?:-|$)/.test(model) ? { reasoning: { effort: 'none' } } : {}),
               text: { format: { type: 'json_schema', name: 'videobot_result', strict: true, schema: jsonSchema } },
             }),
           });
@@ -71,7 +72,7 @@ export class OpenAIClient {
         this.onUsage({ id: uid(), at: new Date().toISOString(), purpose, model, input, output,
           cost: hasUsage ? (input * inputPrice + output * outputPrice) / 1e6 : reserve,
           ...(hasUsage ? {} : { estimated: true }) }); accounted = true;
-        if (data.status === 'incomplete') throw new Error('The model reached its output limit. Shorten the request or choose a model with less reasoning overhead.');
+        if (data.status === 'incomplete') throw new Error('The model exhausted its response allowance before finishing. Completed analyses are saved. Retry this item or choose a lower-reasoning analysis model in settings.');
         const content = (data.output || []).flatMap((o: any) => o.content || []);
         if (content.some((c: any) => c.type === 'refusal')) throw new Error('The model could not complete this request. Adjust the brief and try again.');
         const result = content.filter((c: any) => c.type === 'output_text').map((c: any) => c.text).join('');
@@ -102,9 +103,10 @@ export const legacyAnalysisKeys = (asset: Asset, settings: Settings) => [
 export async function analyzeAsset(client: OpenAIClient, asset: Asset, samples: Sample[], settings: Settings,
   signal?: AbortSignal, prior?: Analysis): Promise<Analysis> {
   const result = await client.request('Analyze ' + asset.kind, AnalysisResponseSchema, analysisRules,
-    JSON.stringify({ type: asset.kind, duration: asset.duration, output: { ...dimensions(settings), aspect: settings.aspect }, candidates: qualityCandidates(asset, settings),
-      prior: prior ? { summary: prior.summary, highlights: prior.highlights } : null }),
-    samples, false, signal, 1800);
+    JSON.stringify({ type: asset.kind, duration: asset.duration, output: { ...dimensions(settings), aspect: settings.aspect },
+      candidates: qualityCandidates(asset, settings).map(w => ({ id: w.id, start: w.start, end: w.end, motion: w.motion, confidence: w.confidence })),
+      prior: prior ? { summary: prior.summary.slice(0, 300), highlights: prior.highlights.slice(0, 3) } : null }),
+    samples, false, signal, 3000);
   if (result.highlights.some(h => h.start > h.end || h.end > asset.duration + 0.01))
     throw new Error('The model suggested a moment outside the source. Your existing edit is unchanged.');
   return { ...result, key: analysisKey(asset, settings), model: settings.visionModel, refined: !!prior };
@@ -264,7 +266,7 @@ export function applyEdit(project: Project, expectedRevision: number, edit: Edit
 export const estimateAnalysis = (project: Project) => {
   const s = project.settings;
   return project.assets.filter(a => a.included && !a.analysis).reduce((n, a) =>
-    n + ((a.kind === 'photo' ? 1 : s.samples) * 8192 * s.visionInputPrice + 1800 * s.visionOutputPrice) / 1e6 * 1.5, 0)
+    n + ((a.kind === 'photo' ? 1 : s.samples) * 8192 * s.visionInputPrice + 3000 * s.visionOutputPrice) / 1e6 * 1.5, 0)
     + (30000 * s.plannerInputPrice + 12000 * s.plannerOutputPrice) / 1e6 * 1.5;
 };
 export { spent, ProposalSchema };

@@ -175,3 +175,9 @@ Used only the supplied IMG_5750.MOV (3840×2160, about 7.08 seconds). A local fi
 The first request reached its 900-token response cap before returning usable data; the crop remained unchanged and the charge was recorded. Increasing the small-task cap to 2200 allowed completion. These two requests cost approximately US$0.0010652 total; cumulative authorized testing is approximately US$0.0281189. No full-trip reanalysis was run. The key was absent from the exported project.
 
 Private local evidence: artifacts/giraffe-before-crop.png, giraffe-after-crop.png, giraffe-crop.mp4 and giraffe-crop-report.json. These files and all original trip media remain excluded from publication.
+
+## Routine analysis reasoning and beat display
+
+Routine GPT-6 Luna calls now send reasoning.effort=none, preventing the default medium reasoning effort from consuming a small JSON response allowance. Analysis inputs are compacted; returned summaries/tags/highlights are bounded, and the analysis output allowance/reservation is 3000 tokens. Planner requests remain separate. Unit coverage checks the outgoing reasoning option and continued usage accounting for incomplete responses.
+
+The waveform's broad SVG sizing rule had stretched the note icon inside the label. Removed that icon, grouped title/BPM at the left, and added a dedicated, higher-contrast target-beat SVG below the waveform. A browser assertion verifies beat lines exist and the label has no SVG. Beat positions come from the timing solver's shared musicBeats function. No paid tests were needed for these changes.
