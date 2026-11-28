@@ -88,6 +88,8 @@ export const SnapshotSchema = z.object({
   label: z.string(), settings: SettingsSchema, shots: z.array(ShotSchema), story: StorySchema.nullable(),
   musicId: z.string().nullable(), musicOffset: z.number(), musicChosenByUser: z.boolean().default(false),
   rules: z.array(z.object({ id: z.string(), included: z.boolean(), mustUse: z.boolean() })),
+  removedAssets: z.array(z.object({ asset: AssetSchema, index: z.number().int().min(0) })).max(500).optional(),
+  addedAssetIds: z.array(z.string()).max(500).optional(),
 });
 export const ProjectSchema = z.object({
   version: z.literal(1), id: z.string(), name: z.string().max(160), revision: z.number().int().min(0),
@@ -116,10 +118,14 @@ export function dimensions(settings: Settings) {
 export const formatTime = (n: number) => Math.floor(n / 60) + ':' + Math.floor(n % 60).toString().padStart(2, '0');
 export const money = (n: number) => '$' + n.toFixed(n < 0.01 && n > 0 ? 4 : 2);
 export const assetTime = (asset: Asset) => asset.captureDate ? new Date(asset.captureDate).getTime() : asset.lastModified;
-export function revise(project: Project, patch: Partial<Project>, label: string): Project {
-  const snapshot = { label, settings: project.settings, shots: project.shots, story: project.story,
+type AssetHistory = Pick<z.infer<typeof SnapshotSchema>, 'removedAssets' | 'addedAssetIds'>;
+export function captureSnapshot(project: Project, label: string, assetHistory: AssetHistory = {}): z.infer<typeof SnapshotSchema> {
+  return { label, settings: project.settings, shots: project.shots, story: project.story,
     musicId: project.musicId, musicOffset: project.musicOffset, musicChosenByUser: project.musicChosenByUser,
-    rules: project.assets.map(a => ({ id: a.id, included: a.included, mustUse: a.mustUse })) };
+    rules: project.assets.map(a => ({ id: a.id, included: a.included, mustUse: a.mustUse })), ...assetHistory };
+}
+export function revise(project: Project, patch: Partial<Project>, label: string, assetHistory: AssetHistory = {}): Project {
+  const snapshot = captureSnapshot(project, label, assetHistory);
   return { ...project, ...patch, revision: project.revision + 1, updated: new Date().toISOString(),
     history: [...project.history, snapshot].slice(-30) };
 }
@@ -127,7 +133,13 @@ export function undo(project: Project): Project {
   const s = project.history.at(-1);
   if (!s) return project;
   const rules = new Map(s.rules.map(r => [r.id, r]));
+  const added = new Set(s.addedAssetIds ?? []);
+  const assets = project.assets.filter(a => !added.has(a.id));
+  for (const removed of [...(s.removedAssets ?? [])].sort((a, b) => a.index - b.index)) {
+    if (!assets.some(a => a.id === removed.asset.id)) assets.splice(Math.min(removed.index, assets.length), 0, removed.asset);
+  }
+  if (assets.length > 500) throw new Error('Undo would exceed the 500-item import limit. Download a project backup before changing the collection.');
   return { ...project, settings: s.settings, shots: s.shots, story: s.story, musicId: s.musicId,
-    musicOffset: s.musicOffset, musicChosenByUser: s.musicChosenByUser, assets: project.assets.map(a => ({ ...a, ...rules.get(a.id) })),
+    musicOffset: s.musicOffset, musicChosenByUser: s.musicChosenByUser, assets: assets.map(a => ({ ...a, ...rules.get(a.id) })),
     history: project.history.slice(0, -1), revision: project.revision + 1, updated: new Date().toISOString() };
 }

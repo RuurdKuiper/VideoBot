@@ -40,6 +40,10 @@ export function downloadBlob(blob: Blob, filename: string) {
 export function exportProject(project: Project) {
   const safe = ProjectSchema.parse(project);
   safe.assets = safe.assets.map(({ samples: _samples, ...asset }) => asset);
+  safe.history = safe.history.map(snapshot => ({
+    ...snapshot,
+    ...(snapshot.removedAssets ? { removedAssets: snapshot.removedAssets.map(({ asset: { samples: _samples, ...asset }, index }) => ({ asset, index })) } : {}),
+  }));
   downloadBlob(new Blob([JSON.stringify(safe)], { type: 'application/json' }),
     project.name.replace(/[^a-z0-9 _-]/gi, '').trim() + '.videobot.json');
 }

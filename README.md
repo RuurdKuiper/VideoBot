@@ -20,7 +20,7 @@ The app has no server runtime. The local .env key is used only by optional devel
 
 ## Create a film
 
-1. **Import:** select local files or a folder. Up to 500 items are supported. Use the header to change target duration, resolution, and other project settings. Inspect a media card to correct uncertain capture dates, include/exclude it, or mark it as must-use.
+1. **Import:** select local files or a folder. Up to 500 items are supported. Use the header to change target duration, resolution, and other project settings. Inspect a media card to correct uncertain capture dates, include/exclude it, or mark it as must-use. The top-right cross removes it from the project and removes its timeline uses; original files stay untouched. Undo restores the media and edit.
 2. **Analysis:** VideoBot analyzes resized photos and timestamped video samples. A local scan favors sharp, visually distinct frames while maintaining time coverage. Selected longer clips can receive a closer pass. Results are cached locally.
 3. **Story:** review a visual story and chronological chapters grounded in your actual media.
 4. **Music:** choose from the seven supplied tracks or upload your own. Music is analyzed locally. Beat grids are estimates and can be corrected using BPM and first-beat controls.
@@ -44,6 +44,7 @@ Selecting a different soundtrack already retimes the current edit without rewrit
 - The initial models are gpt-6-luna for analysis/simple changes and gpt-6.2-sol for planning. Model IDs and per-million-token rates are configurable.
 - Projects autosave locally. **Download project** saves metadata, analyses, thumbnails, editing instructions, and history; it omits original files and detailed analysis sample images.
 - Reopening a project requires relinking the original files. Media identity is based on a SHA-256 fingerprint of file size and sampled content, independent of filename, so renamed identical files can reconnect.
+- Removal/import history is undoable and travels with the project file. Removing media used by the story clears that stale story; the remaining timeline stays editable/exportable and Refresh film can rebuild the story.
 - Local browser storage can be cleared or evicted. Download a project backup for important work. **Project settings → Local workspace → Clear local workspace** removes local project/cache/uploaded-music data, disconnects the in-memory key, and leaves original files intact.
 - Direct Apple album sign-in is deferred. Export/select files from Apple Photos instead.
 
@@ -104,6 +105,7 @@ VIDEOBOT_BASE_PATH=/VideoBot/ npm run build
 | Module | Responsibility |
 | --- | --- |
 | src/domain.ts | Schemas, settings, project revisions, and undo |
+| src/project.ts | Non-destructive media removal and dependent timeline/story cleanup |
 | src/media.ts | Metadata, fingerprints, image decoding, adaptive video samples |
 | src/features.ts / features.worker.ts | Local image quality/novelty inputs and audio features |
 | src/openai.ts | Structured AI calls, usage reservations, story/chat validation |
@@ -120,3 +122,5 @@ The seven standard tracks in public/music/ are byte-for-byte copies supplied and
 The app uses React, Mediabunny, its AAC extension, exifr, idb, Zod, and Lucide. See [third-party notices](public/THIRD_PARTY_NOTICES.txt). The AAC extension is a browser fallback when native AAC encoding is unavailable.
 
 The original [notebook](video-bot-3000.ipynb) is retained as historical reference.
+
+Editorial improvement priorities are documented in the [field guide](Video_Production_and_Editing_Field_Guide.md) and the plan's follow-up roadmap. The planner receives coarse visual quality and source/output dimensions; reliable temporal shake assessment and protected usable-window scheduling are still planned.

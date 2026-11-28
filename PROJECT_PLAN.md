@@ -1,7 +1,7 @@
 # VideoBot project plan
 
 Created: 2026-11-28 (Europe/Amsterdam)  
-Status: M0–M7 complete. Browser app implemented, tested, published, and verified on GitHub Pages.  
+Status: Initial M0–M7 release complete. Media-removal follow-up implemented; editorial-quality improvements are prioritized below.  
 Source implementation: [video-bot-3000.ipynb](video-bot-3000.ipynb)
 
 This is the persistent implementation plan for VideoBot, the browser successor to VideoBot3000. Read this file before starting or resuming implementation. Maintain the milestone checklist and implementation log as work progresses. Preserve the agreed product decisions unless the user changes them or implementation evidence requires revisiting a decision.
@@ -397,3 +397,31 @@ Evidence so far: 22 unit tests; Chrome end-to-end workflow, synthetic 500-item c
 Release complete: https://ruurdkuiper.github.io/VideoBot/. GitHub Actions passed build, unit tests, distribution checks, and Pages deployment. The hosted Chrome smoke test imported the mixed sample trip and exported a 20-second H.264/AAC MP4, loaded all seven standard tracks, confirmed the sidebar footer is absent, and verified that .env returns 404. No API calls were needed for deployment verification.
 
 Next work: incorporate user testing feedback and select future enhancements from the deferred list. This does not reopen the completed initial implementation scope.
+
+## 13. User feedback: removal and editorial quality
+
+Reviewed on 2026-11-28 using [Video_Production_and_Editing_Field_Guide.md](Video_Production_and_Editing_Field_Guide.md).
+
+### Implemented follow-up
+
+- [x] Add an accessible top-right remove cross on every photo/video card, including excluded and unsupported media.
+- [x] Remove the asset from the current project and remove all dependent shots, including explicitly deleted locked shots; reflow the remaining timeline.
+- [x] Invalidate a story that depends on removed media and invalidate the rendered output. Preserve original files and provide Undo.
+- [x] Persist removal history so reopening a project retains Undo. Record import checkpoints so remove/re-import/Undo sequences respect the 500-item cap.
+- [x] Pass cached visual quality, source dimensions, output dimensions/fit, and observation limits to the story planner. Prefer clearer equivalent takes while preserving explicit must-use/locked choices.
+- [x] Keep sparse visual quality distinct from unmeasured temporal stability. Do not claim this patch implements a full technical-quality filter.
+
+### Prioritized editorial roadmap — not implemented yet
+
+| Phase | Required change | Completion evidence |
+| --- | --- | --- |
+| E1: quality and usable moments | Separate story value from capture quality; evaluate focus/readability, exposure, effective output resolution, and temporal stability per candidate window. Prefer cleaner comparable takes; preserve unknowns and user overrides. | Clean equivalent takes are favored; unique weaker events can survive with a stated trade-off; motion claims have temporal evidence. |
+| E2: protected source windows | Store usable ranges, protected actions/reveals, and available handles. Enforce them in the timing solver; stop filling runtime with unassessed or rejected source sections. | Beat snapping and retiming cannot leave a usable window or split a protected event; insufficient usable footage yields an honest shorter output/notice. |
+| E3: deliberate visual storytelling | Add story roles, shot-scale/subject variety, supported opening/payoff sequences, and pacing preferences by role/style. Keep chronology and verified reactions. | Same-assets comparison shows less repetition, readable actions, a supported opening/ending, and useful pacing variation. |
+| E4: sound, framing, and editorial review | Select ambient moments; eventually support independent audio segments/J/L-cuts, safe reframing, adjacent-shot matching, and a bounded review pass. | Validated crops/sync and observed improvement in muted/with-sound review, with unassessed dimensions stated explicitly. |
+
+Suggested next implementation: E1 and E2 together. Better quality labels will not reliably improve the final film while the timing solver can extend outside their assessed ranges.
+
+Cost approach: free/local metadata and temporal scans, inexpensive AI on informative candidate windows, reusable cached analyses, stronger-model story planning, and optional review within the existing allowance. Use a few test images/clips and same-input preference comparisons; no full-trip paid reanalysis.
+
+The field guide's implementation appendix contains detailed candidate fields, trade-offs, and evaluation cases. Stabilization, color grading, speech cleanup, and model training are later refinements rather than prerequisites for the next quality improvements.

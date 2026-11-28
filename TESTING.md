@@ -73,6 +73,14 @@ Seven owner-supplied tracks are the standard catalog. Their copied bytes/checksu
 
 ## Deployment
 
+### Media-removal and quality-context follow-up
+
+Implemented an always-visible top-right remove cross for included, excluded, and unsupported media. Removal clears dependent timeline uses and stale story/output state while keeping original files. Undo restores media, shots, locks, and story; import history prevents undoing a removal past the 500-item limit after later imports. Removed-media history survives project serialization; detailed analysis sample images are omitted from exported removal snapshots too.
+
+The planner now receives existing sparse-image quality scores plus source/output dimensions. It is instructed to prefer clearer equivalent takes, explain weaker unique-moment trade-offs, and treat camera stability as unassessed. This is a context/prompt improvement, not a measured temporal-quality detector or a claim that automatic quality filtering is complete.
+
+Follow-up validation: 30 unit tests passed, including removal/Undo, story invalidation, legacy project compatibility, reopened history, usage preservation, the import limit, and quality evidence. Targeted Chrome tests cover photo/video removal, Undo followed by actual export, unsupported-media removal, and undoing a later import. No paid AI calls were made for this update.
+
 Repository created: https://github.com/RuurdKuiper/VideoBot
 
 Published site: https://ruurdkuiper.github.io/VideoBot/

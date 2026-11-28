@@ -78,6 +78,52 @@ test('inspecting media does not silently change capture dates or precision', asy
   expect(after.captureDate).toBe(before.captureDate); expect(after.dateSource).toBe(before.dateSource);
 });
 
+test('media crosses remove photos and videos, clean the edit, and Undo restores sources for export', async ({ page }) => {
+  await page.goto('/'); await page.getByRole('button', { name: 'Try a sample trip' }).click();
+  await page.getByRole('button', { name: 'Edit shot 4', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Import Gather your memories' }).click();
+  const snapshot = async (name: string) => {
+    const pending = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download project', exact: true }).first().click();
+    const file = path.resolve('artifacts/' + name + '.json');
+    await (await pending).saveAs(file);
+    return JSON.parse(await fs.readFile(file, 'utf8'));
+  };
+  const before = await snapshot('removal-before');
+  await expect(page.getByRole('button', { name: 'Remove desert.svg from project', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Remove desert.svg from project', exact: true }).click();
+  await expect(page.locator('.media-card')).toHaveCount(3);
+  const after = await snapshot('removal-after');
+  const removedId = before.assets.find((a: any) => a.name === 'desert.svg').id;
+  expect(after.assets.some((a: any) => a.id === removedId)).toBe(false);
+  expect(after.shots.some((s: any) => s.assetId === removedId)).toBe(false);
+  expect(after.story).toBeNull();
+  await page.getByRole('button', { name: 'Undo edit', exact: true }).click();
+  await expect(page.locator('.media-card')).toHaveCount(4);
+  await page.getByRole('button', { name: 'Remove coast.mp4 from project', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Inspect coast.mp4', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo edit', exact: true }).click();
+  const restored = await snapshot('removal-restored');
+  expect(restored.assets).toEqual(before.assets);
+  expect(restored.shots).toEqual(before.shots);
+  await page.getByRole('button', { name: 'Your film Keep it. Share it.' }).click();
+  await page.getByRole('button', { name: 'Render my film' }).click();
+  await expect(page.getByRole('heading', { name: 'Worth watching again.' })).toBeVisible({ timeout: 60000 });
+});
+
+test('unsupported media can be removed and another import remains undoable', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('Import photos and videos').setInputFiles({ name: 'unsupported.heic', mimeType: 'image/heic', buffer: Buffer.from('not a decodable image') });
+  await page.getByRole('button', { name: 'Remove unsupported.heic from project', exact: true }).click();
+  await expect(page.locator('.media-card')).toHaveCount(0);
+  await page.getByLabel('Import photos and videos').setInputFiles('tests/fixtures/silent.mp4');
+  await expect(page.locator('.media-card')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Undo edit', exact: true }).click();
+  await expect(page.locator('.media-card')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo edit', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Remove unsupported.heic from project', exact: true })).toBeVisible();
+});
+
 test('rotation, VFR, silent and source-audio videos export with correct duration', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('Import photos and videos').setInputFiles([

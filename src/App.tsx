@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { Clapperboard, FolderPlus, ScanEye, BookOpen, Music2, SlidersHorizontal, Download, Sparkles, ShieldCheck,
   KeyRound, Check, Upload, Image as ImageIcon, Film, X, Undo2, Save, MessageCircle, Plus, Lock, CheckCircle2,
   HardDrive, Settings2, LoaderCircle, Play, Pause, RefreshCw, AlertCircle, ChevronRight, FolderOpen, Trash2 } from 'lucide-react';
-import { AnalysisSchema, SettingsSchema, TrackSchema, assetTime, defaults, dimensions, formatTime, money,
+import { AnalysisSchema, SettingsSchema, TrackSchema, assetTime, captureSnapshot, defaults, dimensions, formatTime, money,
   newProject, revise, spent, stages, totalDuration, uid, undo, type Asset, type Project, type Settings, type Shot, type Stage, type Track } from './domain';
 import { analysisCache, clearLocalData, downloadBlob, exportProject, loadProject, readProject, saveProject, storageInfo } from './storage';
 import { fingerprint, inspectFile, isMedia, sampleAsset, checkAbort } from './media';
@@ -12,6 +12,7 @@ import { inspectMusic, setBeatGrid } from './audio';
 import { exportVideo } from './render';
 import { Preview } from './Preview';
 import { MusicPreview } from './MusicPreview';
+import { removeAsset } from './project';
 import { AssetDialog, Field, Modal, SettingsDialog, ShotInspector } from './Controls';
 
 const stageInfo = {
@@ -87,7 +88,9 @@ export default function App() {
     const accepted = incoming.filter(isMedia);
     if (!accepted.length) throw new Error('Choose photos or videos. Upload music in the Music step.');
     let skipped = 0, duplicates = 0, failed = 0;
+    const before = current.current, addedAssetIds: string[] = [];
     const nextFiles = new Map(fileRef.current);
+    try {
     for (let i = 0; i < accepted.length; i++) {
       checkAbort(signal);
       const file = accepted[i], id = await fingerprint(file), existing = current.current.assets.find(a => a.id === id);
@@ -98,6 +101,7 @@ export default function App() {
         if (asset.status !== 'ready') failed++;
         nextFiles.set(asset.id, file);
         mutate(p => ({ ...p, assets: [...p.assets, asset], revision: p.revision + 1 }));
+        addedAssetIds.push(asset.id);
       }
       if (i % 8 === 0 || i === accepted.length - 1) {
         syncFiles(new Map(nextFiles));
@@ -105,7 +109,14 @@ export default function App() {
         await new Promise(r => setTimeout(r, 0));
       }
     }
-    syncFiles(nextFiles); invalidateOutput();
+    } finally {
+      syncFiles(nextFiles);
+      if (addedAssetIds.length) {
+        mutate(p => ({ ...p, history: [...p.history, captureSnapshot(before, 'Import media', { addedAssetIds })].slice(-30),
+          revision: p.revision + 1, updated: new Date().toISOString() }));
+        invalidateOutput();
+      }
+    }
     const summary = [skipped ? skipped + ' files were left out because this project has a 500-item limit.' : '',
       failed ? failed + ' files need conversion; check their media cards.' : '',
       duplicates ? duplicates + ' existing files were relinked or deduplicated.' : ''].filter(Boolean).join(' ');
@@ -226,6 +237,20 @@ export default function App() {
       commit(revise(p, { assets, shots }, 'Media preferences')); invalidateOutput();
     } catch (error) { notify((error as Error).message); }
   }
+  function removeMediaAsset(id: string) {
+    if (controller.current) return;
+    const p = current.current, asset = p.assets.find(a => a.id === id);
+    if (!asset) return;
+    const uses = p.shots.filter(s => s.assetId === id).length;
+    commit(removeAsset(p, id));
+    // Retain the lazy File handle for Undo; source files and cached analyses are untouched.
+    if (selectedAsset === id) setSelectedAsset(null);
+    if (p.shots.some(s => s.id === selectedShot && s.assetId === id)) setSelectedShot(null);
+    invalidateOutput();
+    notify('Removed ' + asset.name + ' from this project' + (uses ? ' and ' + uses + ' timeline shot' + (uses > 1 ? 's' : '') : '')
+      + '. Your original file is unchanged. Use Undo to restore it.'
+      + (p.story !== current.current.story ? ' Refresh the film to rebuild its story.' : ''));
+  }
   function saveShot(shot: Shot) {
     const p = current.current, asset = p.assets.find(a => a.id === shot.assetId)!;
     const duration = Math.round((asset.kind === 'video' ? shot.sourceOut - shot.sourceIn : shot.duration) * p.settings.fps) / p.settings.fps;
@@ -300,7 +325,9 @@ export default function App() {
         <div className="topbar-actions"><span className="save-status"><CheckCircle2 size={14}/>{saveStatus}</span>
           <button className="icon-button" aria-label="Open project" title="Open project" disabled={!!job} onClick={() => projectInput.current?.click()}><FolderOpen size={18}/></button>
           <button className="icon-button" aria-label="Download project" title="Download project" onClick={() => exportProject(project)}><Save size={18}/></button>
-          <button className="icon-button" aria-label="Undo edit" title="Undo edit" disabled={!!job || !project.history.length} onClick={() => { commit(undo(current.current)); invalidateOutput(); }}><Undo2 size={18}/></button>
+          <button className="icon-button" aria-label="Undo edit" title="Undo edit" disabled={!!job || !project.history.length} onClick={() => {
+            try { commit(undo(current.current)); invalidateOutput(); } catch (error) { notify((error as Error).message); }
+          }}><Undo2 size={18}/></button>
           <button className="button secondary small refresh-button" disabled={!!job || !ready.length} onClick={() => setRefreshDialog(true)}><RefreshCw size={14}/>Refresh film</button>
           <button className={'key-button ' + (key ? 'connected' : '')} onClick={() => setKeyDialog(true)} disabled={!!job}><KeyRound size={15}/>{key ? 'AI connected' : 'Connect AI'}</button>
         </div>
@@ -334,6 +361,8 @@ export default function App() {
                 {a.mustUse && <span className="must-use"><Sparkles size={12}/>Must use</span>}
               </button>
               <button className={'include-toggle ' + (a.included ? 'included' : '')} aria-label={(a.included ? 'Exclude ' : 'Include ') + a.name} disabled={!!job || a.status !== 'ready'} onClick={() => saveAsset({ ...a, included: !a.included })}>{a.included && <Check size={14}/>}</button>
+              <button className="media-remove" aria-label={'Remove ' + a.name + ' from project'} title="Remove from project; keep the original file" disabled={!!job}
+                onClick={() => removeMediaAsset(a.id)}><X size={14}/></button>
               <div className="media-meta"><strong title={a.name}>{a.analysis?.tags.slice(0, 2).join(' · ') || a.name}</strong><span>{a.captureDate ? new Date(a.captureDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : 'Date unknown'}{a.dateSource === 'file' ? ' · approximate' : ''}</span></div>
             </article>)}</div>
           </>}

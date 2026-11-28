@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AnalysisSchema, StorySchema, ProposalSchema, spent, uid, revise,
+import { AnalysisSchema, StorySchema, ProposalSchema, dimensions, spent, uid, revise,
   type Analysis, type Asset, type Project, type Sample, type Settings, type Usage, type Story, type Track } from './domain';
 import { makeTimeline, reflow, validateTimeline } from './timeline';
 import { checkAbort } from './media';
@@ -107,12 +107,16 @@ export async function analyzeAsset(client: OpenAIClient, asset: Asset, samples: 
 export function planningContext(project: Project) {
   return {
     brief: project.brief, title: project.name, targetDuration: Math.min(project.settings.duration, project.settings.maxDuration),
+    output: { ...dimensions(project.settings), aspect: project.settings.aspect, defaultFit: project.settings.fit },
     averageShot: project.settings.averageShot, chronological: project.settings.chronological,
     maxPerSource: project.settings.maxPerSource,
     media: project.assets.filter(a => a.included && a.status === 'ready').map(a => ({
       id: a.id, type: a.kind, duration: a.duration, date: a.captureDate, dateConfidence: a.dateSource,
       mustUse: a.mustUse, summary: a.analysis?.summary ?? 'Not analyzed', tags: a.analysis?.tags ?? [],
       highlights: a.analysis?.highlights ?? [],
+      visualQuality: a.analysis?.quality ?? null, sourceWidth: a.width, sourceHeight: a.height,
+      qualityEvidence: a.analysis ? 'Sparse sampled images; this is a coarse visual rating, not a motion/stability measurement.' : 'Unassessed',
+      cameraStability: 'unassessed', sourceIssue: a.issue ?? null,
     })),
     lockedShots: project.shots.filter(s => s.locked),
   };
@@ -121,6 +125,10 @@ export async function planStory(client: OpenAIClient, project: Project, signal?:
   const result = await client.request('Plan story', StorySchema,
     'You are VideoBot, a thoughtful travel film editor. Write a visual story and concrete shot plan grounded only in available media IDs. '
     + 'Use chronological order when enabled, variety, a strong opening and a longer memorable ending. Keep factual uncertainty explicit. '
+    + 'Prefer clear, well-shot footage for each story beat. Compare equivalent moments before choosing a weaker take. '
+    + 'Consider visualQuality and source dimensions relative to output, aspect ratio, and fit; do not confuse an interesting subject with good capture quality. '
+    + 'Missing quality is unknown, not zero. A lower-rated unique action may justify a short readable shot; explain that trade-off in its reason. '
+    + 'Sparse image samples cannot establish camera stability, and dimensions alone do not establish focus. Do not invent either assessment. '
     + 'Respect must-use media and locks. Photos have start=end=0; videos use valid source windows. '
     + 'Shot durations are pacing preferences; a deterministic editor will fit the final duration and music beats. '
     + 'Use short optional captions, not narration. Return roughly targetDuration/averageShot shots, up to 120. '
