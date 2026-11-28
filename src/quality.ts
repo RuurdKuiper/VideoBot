@@ -94,9 +94,10 @@ export function assessQualityFrames(frames: QualityFrame[], width: number, heigh
 }
 export function outputScale(asset: Asset, settings: Settings, fit = settings.fit) {
   const out = dimensions(settings);
-  const resolved = fit === 'auto' ? suggestFraming(asset, settings).fit : fit;
+  const framing = fit === 'auto' ? suggestFraming(asset, settings) : undefined;
+  const resolved = framing?.fit ?? fit;
   return (resolved === 'cover' ? Math.max(out.width / asset.width, out.height / asset.height)
-    : Math.min(out.width / asset.width, out.height / asset.height)) * (resolved === 'cover' && asset.kind === 'photo' && settings.motion ? 1.045 : 1);
+    : Math.min(out.width / asset.width, out.height / asset.height)) * (framing?.cropZoom ?? 1) * (resolved === 'cover' && asset.kind === 'photo' && settings.motion ? 1.045 : 1);
 }
 export function qualityDecision(asset: Asset, window: QualityWindow | undefined, settings: Settings) {
   const scale = outputScale(asset, settings), reasons: string[] = [];
@@ -107,7 +108,7 @@ export function qualityDecision(asset: Asset, window: QualityWindow | undefined,
   const weakExposure = window !== undefined && window.exposure < .25;
   const strict = settings.qualityPreference === 'strict';
   const rejected = settings.qualityPreference !== 'inclusive' && !asset.mustUse
-    && (scale > (strict ? 1.5 : 2.5) || weakMotion || weakFocus || weakExposure
+    && (scale > (strict ? 1.5 : 2.5) + .000001 || weakMotion || weakFocus || weakExposure
       || (strict && (asset.analysis?.quality ?? 1) < .35));
   return { usable: !rejected, reasons, scale,
     score: (window?.score ?? .65) * .65 + (asset.analysis?.quality ?? .65) * .35 - Math.max(0, scale - 1) * .12 };

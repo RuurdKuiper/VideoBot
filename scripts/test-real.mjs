@@ -84,8 +84,13 @@ try {
   await page.getByLabel('Creative brief').fill('A warm, chronological Namibia trip film. Use the actual available material and avoid invented facts.');
   await page.getByRole('button', { name: 'Create automatically', exact: true }).click();
   await page.waitForFunction(() => !document.querySelector('.job-banner'), undefined, { timeout: 180000 });
+  if (!await page.getByRole('heading', { name: 'A film that feels like you.' }).isVisible())
+    fail('Automatic planning did not open the edit for review: ' + await page.locator('main').innerText());
+  await page.getByRole('button', { name: 'Finish film', exact: true }).click();
+  await page.getByRole('button', { name: 'Render my film', exact: true }).click();
+  await page.waitForFunction(() => !document.querySelector('.job-banner'), undefined, { timeout: 180000 });
   if (!await page.getByRole('heading', { name: 'Worth watching again.' }).isVisible())
-    fail('Automatic flow did not finish: ' + await page.locator('main').innerText());
+    fail('Explicit render did not finish: ' + await page.locator('main').innerText());
   const movieDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download your film', exact: true }).click();
   await (await movieDownload).saveAs(path.resolve('artifacts/namibia-small-test.mp4'));
@@ -113,7 +118,7 @@ try {
   await Promise.allSettled(accounting);
   const report = { importedPhotos: files.filter(n => /jpe?g$/i.test(n)).length,
     importedVideos: files.filter(n => /mov|mp4$/i.test(n)).length, models: [...new Set(project.usage.map(u => u.model))],
-    requests, cacheReuseMadeNoRequests: true, chatUpdatedCaption: true, keyAbsentFromProject: true,
+    requests, automaticOpenedReview: true, explicitlyRendered: true, cacheReuseMadeNoRequests: true, chatUpdatedCaption: true, keyAbsentFromProject: true,
     keyClearedOnReload: true, duration: movieInfo.format.duration,
     streams: movieInfo.streams.map(s => ({ type: s.codec_type, codec: s.codec_name, width: s.width, height: s.height })),
     actualTestUSD: actual, cumulativeTestUSD: priorSpent + actual, guardedRequests: guarded,

@@ -149,3 +149,29 @@ Evidence: ignored artifacts/editorial-deployment-verification.json, deployed-edi
 Moved the creative brief directly above the loaded media grid, below filters, with a 72-pixel desktop row. Checked Chrome at 1024×768, 1366×768 and 1512×768 from the top of the Import workspace: first media images end at approximately 693, 713 and 754 pixels respectively, within the viewport. The input preserves text across initial import and filter changes, renders once, and retains its original empty-project placement. Screenshots and measurements are in ignored artifacts/brief-above-media-*.png and brief-layout-report.json.
 
 All 51 unit tests, the existing sample-trip import/edit/export/reopen browser check, build, whitespace and secret scans passed. No new tests or AI calls were added for this layout change. The existing automatic soundtrack selection path was checked in code and remains unchanged.
+
+## Automatic preparation stops before encoding
+
+Create automatically now opens the prepared Edit preview after analysis, story, automatic music choice and timing. Refresh uses Update story & preview and follows the same review-first path. Final rendering remains an explicit action; these changes supersede the automatic-render behavior in earlier test records.
+
+A targeted Chrome regression uses three generated demo assets and mocked analysis/story responses. It verifies all assets are analyzed, a storyboard and three-shot timed timeline exist, Acoustic is selected automatically, and the Edit screen is ready. Instrumented VideoEncoder.encode calls remain at zero through initial creation, cached story refresh and opening Finish film. Clicking Render my film then encodes frames and produces the finished-video screen. Refresh reuses media analysis and requests only the new storyboard. No real API calls or credits were used.
+
+All 51 unit tests, the new browser check, type/build and whitespace checks passed. The optional guarded real-media script now explicitly renders after checking the review screen; it was updated without repeating a paid test.
+
+## Crop-first framing and automatic alternatives
+
+The user's framing preference supersedes earlier conservative wide-scene/full-image behavior. Smart framing now uses an AI focal anchor for the main subject or an intentional detail, rather than preserving all background context. Full-image fitting requires an explicit essential-action/essential-subjects reason, adequate confidence, and a region that cannot fit. Localized subjects can receive up to 1.6× additional zoom, constrained by source pixel enlargement. Manual overrides and locks remain intact.
+
+The v5 analysis response includes focusX/focusY and preserveReason. Existing v3/v4 summaries remain reusable. On automatic preparation, only selected shots missing focal evidence receive a small crop request; repeat refreshes reuse that evidence. Refine crop with AI targets a selected trim and stores per-shot evidence through format changes and saved-project reopening. Cached automatic framing is recomputed under the new policy on load/Undo/settings/retiming. Framing is static, not object tracking.
+
+Auto choose alternative sits beside Remove shot. Browser checks exercise local and AI-assisted selection, crop refinement, unchanged neighboring shots/IDs/duration, new captions, Undo, and disabled locked-shot controls. Pure tests cover chronology, missing/unlinked/excluded/low-resolution sources, source reuse, non-overlapping alternate intervals, must-use constraints, stale choices and storyboard references. No feasible alternative leaves the edit intact. The AI uses up to 24 feasible candidate summaries; cropping a replacement can use a separate inexpensive frame request when needed.
+
+Validation: all 63 unit tests and 17 default browser tests passed (one opt-in long benchmark skipped). The follow-up cache/refinement integration checks also passed after selective legacy-crop upgrades were added. They also cover retaining both AI usage entries when alternative selection is followed by crop refinement, avoiding immediate reuse of rejected moments, and discarding an old crop anchor when a rewrite selects a different source interval. Existing codec fixtures now explicitly use contain fitting so rotation/VFR/audio reference checks remain independent of the new crop preference: video is exactly 12.000 seconds, RGB MAE approximately 2.98–7.92/255, audio RMS about 0.0375 on source-audio shots and zero on silent shots.
+
+### Real giraffe crop
+
+Used only the supplied IMG_5750.MOV (3840×2160, about 7.08 seconds). A local five-second draft initially used a centered portrait crop that missed the giraffe. A single Luna refinement using three samples and a giraffe-focused brief chose focal X=0.36, mode=subject, preserveReason=none. The revised crop includes the giraffe while removing secondary animals and much of the surrounding scene. A separate explicit render produced a 5.000-second 720×1280 H.264 video.
+
+The first request reached its 900-token response cap before returning usable data; the crop remained unchanged and the charge was recorded. Increasing the small-task cap to 2200 allowed completion. These two requests cost approximately US$0.0010652 total; cumulative authorized testing is approximately US$0.0281189. No full-trip reanalysis was run. The key was absent from the exported project.
+
+Private local evidence: artifacts/giraffe-before-crop.png, giraffe-after-crop.png, giraffe-crop.mp4 and giraffe-crop-report.json. These files and all original trip media remain excluded from publication.

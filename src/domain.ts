@@ -54,12 +54,19 @@ export const HighlightSchema = z.object({
   start: z.number().min(0), end: z.number().min(0), description: z.string().max(500),
   score: z.number().min(0).max(1),
 });
+export const PreserveReasonSchema = z.enum(['none', 'essential_action', 'essential_subjects']);
 export const FramingSchema = z.object({
   mode: z.enum(['preserve', 'subject']),
   x: z.number().min(0).max(1), y: z.number().min(0).max(1),
   width: z.number().min(0).max(1), height: z.number().min(0).max(1),
   confidence: z.number().min(0).max(1), consistency: z.enum(['consistent', 'unknown']),
   reason: z.string().max(400),
+  focusX: z.number().min(0).max(1).optional(), focusY: z.number().min(0).max(1).optional(),
+  preserveReason: PreserveReasonSchema.optional(),
+});
+export type Framing = z.infer<typeof FramingSchema>;
+export const FramingResponseSchema = FramingSchema.extend({
+  focusX: z.number().min(0).max(1), focusY: z.number().min(0).max(1), preserveReason: PreserveReasonSchema,
 });
 export const AnalysisSchema = z.object({
   summary: z.string().max(1500), tags: z.array(z.string().max(80)).max(15),
@@ -67,7 +74,7 @@ export const AnalysisSchema = z.object({
   quality: z.number().min(0).max(1), highlights: z.array(HighlightSchema).max(12),
   framing: FramingSchema.optional(),
 });
-export const AnalysisResponseSchema = AnalysisSchema.extend({ framing: FramingSchema });
+export const AnalysisResponseSchema = AnalysisSchema.extend({ framing: FramingResponseSchema });
 export type Analysis = z.infer<typeof AnalysisSchema> & { key: string; model: string; refined?: boolean };
 export type Sample = { time: number; image: string; quality: number };
 export const AssetSchema = z.object({
@@ -114,7 +121,9 @@ export const ShotSchema = z.object({
   fit: z.enum(['contain', 'cover', 'blur']), motion: z.boolean(), volume: z.number().min(0).max(1),
   ...EditorialFields,
   focalX: z.number().min(0).max(1).optional(), focalY: z.number().min(0).max(1).optional(),
+  cropZoom: z.number().min(1).max(3).optional(),
   framingMode: z.enum(['auto', 'manual']).optional(), framingReason: z.string().max(600).optional(),
+  framing: FramingSchema.optional(),
 });
 export type Shot = z.infer<typeof ShotSchema>;
 export const TrackSchema = z.object({

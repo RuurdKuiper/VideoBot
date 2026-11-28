@@ -107,11 +107,13 @@ export function makeTimeline(project: Project, proposals: Proposal[], track?: Tr
     // Automatic stills have a useful hold limit; existing explicit holds retain their lengths.
     if (a.kind === 'photo' && (p.role || a.technical)) max = Math.max(p.duration, (p.role === 'payoff' ? 8 : p.role === 'detail' ? 4 : 6) * styleFactor(settings));
     if (previous) previousUsed.add(previous.id);
-    const framing = previous ? { fit: previous.fit, focalX: previous.focalX, focalY: previous.focalY,
-      framingMode: previous.framingMode, framingReason: previous.framingReason } : suggestFraming(a, settings);
+    const cropEvidence = previous?.framing && (options.preserveSelection || a.kind === 'photo' || (center >= previous.sourceIn && center <= previous.sourceOut)) ? previous.framing : undefined;
+    const framing = previous && previous.framingMode !== 'auto' ? { fit: previous.fit, focalX: previous.focalX, focalY: previous.focalY, cropZoom: previous.cropZoom,
+      framingMode: previous.framingMode, framingReason: previous.framingReason }
+      : suggestFraming(a, previous?.framingMode === 'auto' ? { ...settings, fit: 'auto' } : settings, cropEvidence);
     entries.push({ shot: { id: previous?.id ?? uid(), assetId: a.id, sourceIn: 0, sourceOut: 0, timelineStart: 0, duration: p.duration,
       caption: p.caption, reason: p.reason, locked: false, ...framing, motion: previous?.motion ?? settings.motion,
-      volume: previous?.volume ?? settings.originalVolume, ...editorialFields(p), candidateId,
+      volume: previous?.volume ?? settings.originalVolume, framing: cropEvidence, ...editorialFields(p), candidateId,
       ...(a.kind === 'video' ? { usableIn: min, usableOut: max } : {}) }, center, min, max, weight: p.duration, minimum });
   }
   if (!entries.length) throw new Error('No usable footage meets these settings. Try a lower resolution, mark a favorite as must-use, or choose Include more in quality preferences.');

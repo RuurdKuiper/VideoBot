@@ -27,16 +27,20 @@ The app has no server runtime. The local .env key is used only by optional devel
 5. **Edit:** preview the shared timeline, select shots, adjust trims/captions/framing/sound, or lock moments. Ask the editor for changes. Undo restores earlier editing decisions.
 6. **Your film:** render and download an H.264/AAC MP4. Larger exports can write directly to a chosen file in supporting browsers.
 
-**Create automatically** runs analysis, story planning, soundtrack selection, timing, and final rendering. Your explicit soundtrack choice and locked moments are respected.
+**Create automatically** runs analysis, story planning, soundtrack selection, and timing, then opens the editable preview for review. Your explicit soundtrack choice and locked moments are respected. Choose **Finish film → Render my film** when you’re ready to create the downloadable MP4.
 
 **Refresh film** is available in the header:
 
-- **Update story & render:** reuse cached analyses, analyze new/changed media, rewrite the story, and render. An explicit checkbox allows paid reanalysis of existing media.
+- **Update story & preview:** reuse cached analyses, analyze new/changed media, rewrite the story, and prepare the edit for review. Rendering is a separate action. An explicit checkbox allows paid reanalysis of existing media.
 - **Apply updated settings:** update shape, resolution, caption visibility, smart framing, audio, duration and music timing on the existing shot selection. No AI requests. Preview, then render a new download. Story/quality preferences affect the next storyboard; they do not silently replace existing shots.
 
 Selecting a different soundtrack already retimes the current edit without rewriting its story.
 
-**Smart framing** works per shot when analysis supports a crop. A localized ship surrounded by water can be centered in portrait; wide scenery or an uncertain subject retains its full composition. The shot inspector explains the decision and allows fit/crop-center overrides. Existing analyses without subject-region evidence use a conservative full-image fallback until explicitly reanalyzed.
+**Smart framing** prefers a deliberate crop around the main subject, including an intentional detail view when appropriate. A giraffe can fill a portrait crop while background animals and spare landscape fall outside it. Localized subjects can also receive a modest zoom when the source already matches the output shape; extra enlargement is limited by source pixels. Full-image fitting is reserved for explicit essential action or interacting subjects that cannot fit a crop.
+
+The shot inspector offers **Refine crop with AI**, plus manual fit, center and zoom controls. Automatic creation reuses v3/v4 analyses and requests inexpensive crop evidence only for selected shots missing focal points; the project allowance still applies. Older blanket “preserve the context” advice no longer forces full-image fitting. Crops use static focus anchors rather than object tracking.
+
+**Auto choose alternative**, beside **Remove shot**, replaces one moment while keeping its duration, the surrounding cuts, soundtrack and locks. It respects chronology, usable ranges, source reuse and must-use rules, and updates the storyboard references. It uses cached scene information with the inexpensive AI model when connected, or local quality/ranking without a key. Undo restores the previous shot. If no suitable alternative fits, the edit is kept.
 
 Usable source bounds and protected action endpoints take priority over beat matching. If good material cannot fill the target, automatic output stays shorter instead of stretching into rejected footage or padding photos. Deliberate manual still holds remain available.
 
@@ -115,7 +119,8 @@ VIDEOBOT_BASE_PATH=/VideoBot/ npm run build
 | src/media.ts | Metadata, fingerprints, image decoding, adaptive video samples |
 | src/features.ts / features.worker.ts | Background image, temporal-quality and audio features |
 | src/quality.ts | Confidence-aware quality estimates, output-aware screening and usable ranges |
-| src/framing.ts | Conservative subject crops, full-composition fallback and shared placement |
+| src/framing.ts | Primary-subject crops/zoom, essential-content exceptions and shared placement |
+| src/alternatives.ts | Feasible single-shot replacements, source/chronology constraints and storyboard updates |
 | src/editorial.ts | Compact task-specific editing guidance supplied to AI |
 | src/openai.ts | Structured AI calls, usage reservations, story/chat validation |
 | src/timeline.ts | Chronological selection, source bounds, musical timing |
@@ -132,4 +137,4 @@ The app uses React, Mediabunny, its AAC extension, exifr, idb, Zod, and Lucide. 
 
 The original [notebook](video-bot-3000.ipynb) is retained as historical reference.
 
-Editorial priorities are documented in the [field guide](Video_Production_and_Editing_Field_Guide.md) and project plan. Quality measurements are conservative heuristics on sampled windows, not full-video or professional quality assessment. Sparse samples can miss subject movement; smart video crops are static, not object tracking. Color matching, stabilization, independent audio bridges and a separate assembled-film review remain future work.
+Editorial priorities are documented in the [field guide](Video_Production_and_Editing_Field_Guide.md) and project plan. Quality measurements are conservative heuristics on sampled windows, not full-video or professional quality assessment. Sparse samples can miss subject movement; inspect crops in the preview. Color matching, stabilization, independent audio bridges and a separate assembled-film review remain future work.

@@ -22,6 +22,12 @@ actual user workflow.
   settings: shape, resolution, captions, framing, audio and timing on the existing
   selection without AI. Changing music must not trigger AI reanalysis. Preserve
   usable ranges, protected actions, manual crops and explicit music choices.
+- Create automatically and Update story & preview stop at the editable preview.
+  Start encoding only after the user explicitly chooses Render my film.
+- Smart framing prefers a primary-subject crop or detail. Preserve full-image fit
+  only for explicit essential action/subjects, not generic background context.
+  Cache crop evidence per selected shot; keep manual framing and locks. A single
+  alternative replacement keeps the slot's duration and neighboring shots intact.
 - Keep duration/quality settings in the header. Do not restore the bottom
   action/settings strip or left-sidebar footer removed at the user's request.
   Workspace cleanup and storage information belong in the Project settings dialog.

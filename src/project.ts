@@ -18,7 +18,8 @@ export function applyProjectSettings(project: Project, value: Settings, track?: 
   const changedTiming = settings.duration !== old.duration || settings.maxDuration !== old.maxDuration
     || settings.chronological !== old.chronological || settings.fps !== old.fps;
   let shots = project.shots.map(s => s.locked ? s : { ...s,
-    ...(settings.fit !== old.fit || (settings.fit === 'auto' && s.framingMode === 'auto') ? suggestFraming(project.assets.find(a => a.id === s.assetId)!, settings) : {}),
+    ...(settings.fit !== old.fit || s.framingMode === 'auto' ? suggestFraming(project.assets.find(a => a.id === s.assetId)!,
+      settings.fit !== old.fit ? settings : { ...settings, fit: 'auto' }, s.framing) : {}),
     motion: settings.motion !== old.motion ? settings.motion : s.motion,
     volume: settings.originalVolume !== old.originalVolume ? settings.originalVolume : s.volume });
   let notices: string[] = [];

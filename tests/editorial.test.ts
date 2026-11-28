@@ -4,7 +4,7 @@ import { localStory, makeTimeline, proposalsFromShots, recommendTracks, validate
 import { outputScale, qualityDecision, usableWindows } from '../src/quality';
 import { applyProjectSettings, retimeExistingEdit, selectSoundtrack } from '../src/project';
 import { applyEdit } from '../src/openai';
-import { imagePlacement, suggestFraming } from '../src/framing';
+import { imagePlacement, refreshSmartFraming, suggestFraming } from '../src/framing';
 
 const asset = (id: string, kind: Asset['kind'] = 'video'): Asset => ({ id, name: id, kind, width: 3840, height: 2160,
   size: 100, lastModified: 0, captureDate: null, dateSource: 'file', duration: kind === 'video' ? 20 : 0,
@@ -95,19 +95,19 @@ describe('usable moments and protected action', () => {
 describe('composition-aware framing', () => {
   const ship = () => { const a = asset('ship', 'photo'); a.analysis = { key: '', model: '', summary: 'A ship on open water', tags: [], mood: 'calm', quality: .9,
     highlights: [], framing: { mode: 'subject', x: .68, y: .43, width: .12, height: .15, confidence: .95, consistency: 'consistent', reason: 'Ship surrounded by open water.' } }; return a; };
-  it('centers a localized ship in a portrait crop and preserves a wide landscape', () => {
+  it('centers a localized ship and also crops broad scenes with legacy preserve advice', () => {
     const a = ship(), settings = { ...newProject().settings, aspect: 'portrait' as const };
     const crop = suggestFraming(a, settings);
     expect(crop.fit).toBe('cover'); expect(crop.focalX).toBeCloseTo(.74);
     a.analysis!.framing!.mode = 'preserve'; a.analysis!.framing!.reason = 'The full horizon is the subject.';
-    expect(suggestFraming(a, settings)).toMatchObject({ fit: 'blur', framingMode: 'auto' });
+    expect(suggestFraming(a, settings)).toMatchObject({ fit: 'cover', framingMode: 'auto' });
   });
-  it('falls back for missing/uncertain evidence, moving subjects, groups, and boxes that do not fit', () => {
+  it('prefers crops for missing/uncertain evidence and subject details that need tighter framing', () => {
     const a = ship(), settings = { ...newProject().settings, aspect: 'portrait' as const };
-    expect(suggestFraming({ ...a, analysis: undefined }, settings).fit).toBe('blur');
-    a.analysis!.framing!.width = .5; expect(suggestFraming(a, settings).fit).toBe('blur');
+    expect(suggestFraming({ ...a, analysis: undefined }, settings).fit).toBe('cover');
+    a.analysis!.framing!.width = .5; expect(suggestFraming(a, settings).fit).toBe('cover');
     a.analysis!.framing!.width = .12; a.kind = 'video'; a.analysis!.framing!.consistency = 'unknown';
-    expect(suggestFraming(a, settings).fit).toBe('blur');
+    expect(suggestFraming(a, settings).fit).toBe('cover');
   });
   it('keeps the subject inside the rendered crop and avoids empty edges', () => {
     const a = ship(), settings = { ...newProject().settings, aspect: 'portrait' as const };
@@ -117,9 +117,50 @@ describe('composition-aware framing', () => {
     expect(placement.x + placement.width * (box.x + box.width)).toBeLessThan(1080);
     expect(placement.x).toBeLessThanOrEqual(0); expect(placement.x + placement.width).toBeGreaterThanOrEqual(1080);
   });
-  it('preserves edge-to-edge scenic composition even when source and output shapes match', () => {
+  it('fills matching shapes even when legacy analysis preferred full composition', () => {
     const a = ship(); a.analysis!.framing!.mode = 'preserve';
-    expect(suggestFraming(a, newProject().settings).fit).toBe('blur');
+    expect(suggestFraming(a, newProject().settings).fit).toBe('cover');
+  });
+  it('only preserves a composition when explicit essential subjects cannot fit a crop', () => {
+    const a = ship(), settings = { ...newProject().settings, aspect: 'portrait' as const };
+    a.analysis!.framing = { ...a.analysis!.framing!, mode: 'preserve', x: 0, y: 0, width: 1, height: 1,
+      preserveReason: 'essential_subjects', reason: 'Two interacting subjects occupy opposite edges.' };
+    expect(suggestFraming(a, settings).fit).toBe('blur');
+    a.analysis!.framing.width = .12; a.analysis!.framing.height = .15; a.analysis!.framing.x = .4; a.analysis!.framing.y = .4;
+    expect(suggestFraming(a, settings).fit).toBe('cover');
+  });
+  it('uses a giraffe head anchor for an intentional landscape detail rather than the whole body', () => {
+    const a = ship(); a.width = 1080; a.height = 1920;
+    a.analysis!.framing = { ...a.analysis!.framing!, x: .3, y: .05, width: .4, height: .9,
+      focusX: .5, focusY: .2, reason: 'Frame the giraffe’s head and neck; the other animals and water are secondary.' };
+    const crop = suggestFraming(a, newProject().settings);
+    expect(crop.fit).toBe('cover'); expect(crop.focalY).toBeCloseTo(.2);
+  });
+  it('tightens a localized subject with matching aspect ratios and bounds extra enlargement', () => {
+    const a = ship(), settings = newProject().settings;
+    const crop = suggestFraming(a, settings);
+    expect(crop.cropZoom).toBeGreaterThan(1);
+    const full = imagePlacement(1920, 1080, a.width, a.height, { fit: 'cover' });
+    expect(imagePlacement(1920, 1080, a.width, a.height, crop).width).toBeGreaterThan(full.width);
+    expect(outputScale(a, settings)).toBeLessThanOrEqual(1.5 + .00001);
+    a.width = 1920; a.height = 1080;
+    expect(outputScale(a, settings)).toBeLessThanOrEqual(1.5 + .00001);
+    expect(qualityDecision(a, undefined, { ...settings, qualityPreference: 'strict' }).usable).toBe(true);
+  });
+  it('refreshes cached automatic framing without changing manual or locked shots', () => {
+    const p = protectedDraft();
+    p.shots[0] = { ...p.shots[0], fit: 'blur', framingMode: 'auto' };
+    p.shots[1] = { ...p.shots[1], fit: 'contain', framingMode: 'manual' };
+    expect(refreshSmartFraming(p).shots[0].fit).toBe('cover');
+    expect(refreshSmartFraming(p).shots[1]).toEqual(p.shots[1]);
+    p.shots[0].locked = true; expect(refreshSmartFraming(p).shots[0]).toEqual(p.shots[0]);
+  });
+  it('drops a per-shot crop anchor when a rewrite selects a different moment in that video', () => {
+    const p = protectedDraft(); p.assets[0].technical!.windows = [window('whole', 0, 20)];
+    p.shots[0].framing = { mode: 'subject', x: .1, y: .1, width: .2, height: .3, focusX: .2, focusY: .25,
+      confidence: .9, consistency: 'consistent', reason: 'An earlier subject.', preserveReason: 'none' };
+    const shots = makeTimeline(p, [proposal('v', { start: 13, end: 17, usableIn: 12, usableOut: 18, candidateId: 'whole' })]).shots;
+    expect(shots[0].framing).toBeUndefined();
   });
   it('measures enlargement after crop, and preserves a manual override on format changes', () => {
     const a = ship(), settings = { ...newProject().settings, aspect: 'portrait' as const, resolution: 2160 };

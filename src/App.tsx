@@ -6,7 +6,7 @@ import { TrackSchema, assetTime, captureSnapshot, defaults, dimensions, formatTi
   newProject, revise, spent, stages, totalDuration, uid, undo, type Asset, type Project, type Settings, type Shot, type Stage, type Track } from './domain';
 import { analysisCache, technicalCache, clearLocalData, downloadBlob, exportProject, loadProject, readProject, saveProject, storageInfo } from './storage';
 import { assessAsset, fingerprint, inspectFile, isMedia, sampleAsset, checkAbort } from './media';
-import { analyzeAsset, analysisKey, legacyAnalysisKey, applyEdit, chatEdit, estimateAnalysis, OpenAIClient, planStory } from './openai';
+import { analyzeAsset, analysisKey, legacyAnalysisKeys, applyEdit, chatEdit, chooseAlternative, findCrop, estimateAnalysis, OpenAIClient, planStory } from './openai';
 import { chronological, localStory, makeTimeline, musicBeats, musicReason, recommendTracks, reflow, validateTimeline } from './timeline';
 import { inspectMusic, setBeatGrid } from './audio';
 import { exportVideo } from './render';
@@ -14,6 +14,8 @@ import { Preview } from './Preview';
 import { MusicPreview } from './MusicPreview';
 import { applyProjectSettings, removeAsset, retimeExistingEdit, selectSoundtrack } from './project';
 import { qualityCandidates, qualityDecision } from './quality';
+import { refreshSmartFraming, suggestFraming } from './framing';
+import { alternativeCandidates, replaceShot } from './alternatives';
 import { AssetDialog, Field, Modal, SettingsDialog, ShotInspector } from './Controls';
 
 const stageInfo = {
@@ -61,7 +63,7 @@ export default function App() {
     Promise.all([loadProject().catch(() => null), fetch(import.meta.env.BASE_URL + 'music/catalog.json').then(r => r.json())])
       .then(([saved, data]) => {
         if (cancelled) return;
-        if (saved) commit(saved);
+        if (saved) commit(refreshSmartFraming(saved));
         setCatalog(data.map((t: unknown) => TrackSchema.parse(t))); setLoaded(true);
       }).catch(() => { setLoaded(true); notify('The bundled music library could not be loaded. You can still upload your own music.'); });
     void storageInfo().then(info => setStorage('usage' in info && info.usage ? (info.usage / 1024 / 1024).toFixed(1) + ' MB stored locally' : 'Private, local workspace'));
@@ -202,9 +204,9 @@ export default function App() {
           checkAbort(signal);
           if (!qualityCandidates(asset, current.current.settings).length) { complete++; continue; }
           const cacheKey = analysisKey(asset, current.current.settings);
-          const legacyKey = legacyAnalysisKey(asset, current.current.settings);
-          const cached = force ? undefined : [cacheKey, legacyKey].includes(asset.analysis?.key ?? '') ? asset.analysis
-            : await analysisCache(cacheKey) ?? await analysisCache(legacyKey);
+          const keys = [cacheKey, ...legacyAnalysisKeys(asset, current.current.settings)];
+          let cached = force ? undefined : keys.includes(asset.analysis?.key ?? '') ? asset.analysis : undefined;
+          if (!force && !cached) for (const key of keys) { cached = await analysisCache(key); if (cached) break; }
           if (cached) mutate(p => ({ ...p, assets: p.assets.map(a => a.id === asset.id ? { ...a, analysis: cached } : a) }));
           else {
             const file = fileRef.current.get(asset.id);
@@ -235,6 +237,18 @@ export default function App() {
     const { chosen, ...music } = selectAutomaticMusic(p, story);
     const draft = { ...current.current, story, ...music };
     const result = makeTimeline(draft, story.shots, chosen);
+    for (let i = 0; i < result.shots.length; i++) {
+      const s = result.shots[i], a = draft.assets.find(a => a.id === s.assetId)!;
+      const evidence = s.framing ?? a.analysis?.framing;
+      if (s.locked || s.framingMode !== 'auto' || (evidence?.focusX != null && evidence?.focusY != null)) continue;
+      setJob({ label: 'Composing a crop for a selected moment', fraction: (i + 1) / result.shots.length });
+      try { result.shots[i] = await analyzeShotCrop(draft, s, api, signal); }
+      catch (error) {
+        if (signal.aborted) throw error;
+        result.notices.push('Some crops use the available framing evidence. ' + (error as Error).message + ' You can refine an individual crop in Edit.');
+        break;
+      }
+    }
     commit(revise(current.current, { story, ...music, shots: result.shots }, 'AI story'));
     invalidateOutput(); if (result.notices.length) notify(result.notices.join(' '));
   }
@@ -250,7 +264,7 @@ export default function App() {
   }
   async function automatic(force = false) {
     if (!key) { setKeyDialog(true); return; }
-    await run(async signal => { await makeAIStory(signal, force); await renderFilm(signal); }, 'Creating your film');
+    await run(async signal => { await makeAIStory(signal, force); setStage('edit'); }, 'Preparing your edit');
   }
   async function startExport() {
     let destination: FileSystemFileHandle | undefined;
@@ -306,6 +320,48 @@ export default function App() {
       commit(revise(p, { musicId: id, musicOffset: offset, musicChosenByUser: !automatic, musicReason: reason, shots: result.shots }, 'Music and timing')); invalidateOutput();
       if (result.notices.length) notify(result.notices.join(' '));
     } catch (error) { notify((error as Error).message); }
+  }
+  async function analyzeShotCrop(p: Project, shot: Shot, api: OpenAIClient, signal: AbortSignal): Promise<Shot> {
+    const asset = p.assets.find(a => a.id === shot.assetId)!, file = fileRef.current.get(asset.id);
+    if (!file) throw new Error('Relink this source file before refining its crop.');
+    const times = asset.kind === 'video' ? [.15, .5, .85].map(t => Math.min(asset.duration - .001, shot.sourceIn + shot.duration * t)) : undefined;
+    const samples = await sampleAsset(asset, file, 3, signal, times);
+    const framing = await findCrop(api, asset, shot, p.settings, samples, signal, p.brief);
+    return { ...shot, framing, ...suggestFraming(asset, { ...p.settings, fit: 'auto' }, framing) };
+  }
+  function refineCrop(shotId: string) {
+    if (!key) { setKeyDialog(true); return; }
+    void run(async signal => {
+      const p = current.current, shot = p.shots.find(s => s.id === shotId);
+      if (!shot || shot.locked) throw new Error('Unlock a selected shot before refining its crop.');
+      const updated = await analyzeShotCrop(p, shot, client(), signal);
+      if (current.current.revision !== p.revision) throw new Error('The edit changed while the crop was being chosen. Try again.');
+      commit(revise(current.current, { shots: p.shots.map(s => s.id === shotId ? updated : s) }, 'Refine shot crop'));
+      invalidateOutput(); setSelectedShot(shotId); setStage('edit'); setSeek(s => ({ time: shot.timelineStart, serial: s.serial + 1 }));
+    }, 'Finding a better crop');
+  }
+  function autoAlternative(shotId: string) {
+    void run(async signal => {
+      await assessQualityAll(signal);
+      const p = current.current, linked = new Set(fileRef.current.keys());
+      const candidates = alternativeCandidates(p, shotId, linked);
+      if (!candidates.length) throw new Error('No alternative fits this shot’s duration, chronology and must-use rules. Add more footage or adjust those constraints.');
+      const choice = key ? await chooseAlternative(client(), p, shotId, candidates, signal)
+        : { candidateId: candidates[0].id, reason: 'A different readable moment selected from local quality and scene information.', caption: candidates[0].caption };
+      if (!choice.candidateId) throw new Error(choice.reason || 'No suitable alternative was found for this moment.');
+      if (current.current.revision !== p.revision) throw new Error('The edit changed while an alternative was being chosen. Try again.');
+      let next = replaceShot(current.current, shotId, choice.candidateId, choice.reason, choice.caption, linked);
+      const replacement = next.shots.find(s => s.id === shotId)!, asset = next.assets.find(a => a.id === replacement.assetId)!;
+      let cropNotice = '';
+      if (key && replacement.framingMode === 'auto' && (asset.analysis?.framing?.focusX == null || asset.analysis.framing.focusY == null)) {
+        try { const updated = await analyzeShotCrop(next, replacement, client(), signal); next = { ...next, shots: next.shots.map(s => s.id === shotId ? updated : s) }; }
+        catch (error) { if (signal.aborted) throw error; cropNotice = ' Crop refinement: ' + (error as Error).message; }
+      }
+      if (current.current.revision !== p.revision) throw new Error('The edit changed while an alternative was being chosen. Try again.');
+      commit({ ...next, usage: current.current.usage }); invalidateOutput(); setSelectedShot(shotId); setStage('edit');
+      setSeek(s => ({ time: next.shots.find(s => s.id === shotId)!.timelineStart, serial: s.serial + 1 }));
+      notify('Replaced this shot. ' + choice.reason + ' Use Undo to restore the previous moment.' + cropNotice);
+    }, 'Choosing an alternative moment');
   }
   function saveSettings(settings: Settings) {
     try {
@@ -363,7 +419,7 @@ export default function App() {
           <button className="icon-button" aria-label="Open project" title="Open project" disabled={!!job} onClick={() => projectInput.current?.click()}><FolderOpen size={18}/></button>
           <button className="icon-button" aria-label="Download project" title="Download project" onClick={() => exportProject(project)}><Save size={18}/></button>
           <button className="icon-button" aria-label="Undo edit" title="Undo edit" disabled={!!job || !project.history.length} onClick={() => {
-            try { commit(undo(current.current)); invalidateOutput(); } catch (error) { notify((error as Error).message); }
+            try { commit(refreshSmartFraming(undo(current.current))); invalidateOutput(); } catch (error) { notify((error as Error).message); }
           }}><Undo2 size={18}/></button>
           <button className="button secondary small refresh-button" disabled={!!job || !ready.length} onClick={() => setRefreshDialog(true)}><RefreshCw size={14}/>Refresh film</button>
           <button className={'key-button ' + (key ? 'connected' : '')} onClick={() => setKeyDialog(true)} disabled={!!job}><KeyRound size={15}/>{key ? 'AI connected' : 'Connect AI'}</button>
@@ -464,6 +520,7 @@ export default function App() {
               </button>;
             })}</div><Waveform track={track} duration={duration} offset={project.musicOffset}/></>}
           {shot && <ShotInspector shot={shot} asset={project.assets.find(a => a.id === shot.assetId)!} settings={project.settings} save={saveShot} disabled={!!job}
+            alternative={() => autoAlternative(shot.id)} refineCrop={() => refineCrop(shot.id)}
             unlock={() => { mutate(p => revise(p, { shots: p.shots.map(s => s.id === shot.id ? { ...s, locked: !s.locked } : s) }, 'Shot lock')); }}
             remove={() => { mutate(p => revise(p, { shots: reflow(p.shots.filter(s => s.id !== shot.id)) }, 'Remove shot')); setSelectedShot(null); invalidateOutput(); }}/>}
           {!project.shots.length && <Empty icon={<Film/>} title="Your first cut is waiting." text="Create a story or a quick local draft to start shaping your film." action={buildLocal} label="Create a local draft" disabled={!!job || !ready.length}/>}
@@ -496,7 +553,7 @@ export default function App() {
     </div>
     <input ref={mediaInput} className="visually-hidden" type="file" aria-label="Import photos and videos" multiple accept="image/*,video/*,.mkv,.mov,.heic" onChange={e => { onMedia(Array.from(e.target.files || [])); e.target.value = ''; }}/>
     <input ref={folderInput} className="visually-hidden" type="file" aria-label="Import folder" multiple {...{ webkitdirectory: '', directory: '' }} onChange={e => { onMedia(Array.from(e.target.files || [])); e.target.value = ''; }}/>
-    <input ref={projectInput} className="visually-hidden" type="file" aria-label="Open saved project" accept=".json" onChange={e => { const file = e.target.files?.[0]; if (file) void run(async () => { const p = await readProject(file); commit(p); syncFiles(new Map()); invalidateOutput(); setStage(p.shots.length ? 'edit' : 'import'); notify('Project opened. Select your original files to relink them.'); }, 'Opening project'); e.target.value = ''; }}/>
+    <input ref={projectInput} className="visually-hidden" type="file" aria-label="Open saved project" accept=".json" onChange={e => { const file = e.target.files?.[0]; if (file) void run(async () => { const p = refreshSmartFraming(await readProject(file)); commit(p); syncFiles(new Map()); invalidateOutput(); setStage(p.shots.length ? 'edit' : 'import'); notify('Project opened. Select your original files to relink them.'); }, 'Opening project'); e.target.value = ''; }}/>
     <input ref={musicInput} className="visually-hidden" type="file" aria-label="Upload music file" accept="audio/*,.mp3,.wav,.m4a" onChange={e => { const file = e.target.files?.[0]; if (file) void run(async () => { const t = await inspectMusic(file, uid()); mutate(p => ({ ...p, customTracks: [...p.customTracks, t] })); chooseMusic(t.id, 0); notify('Music analyzed. The estimated beat grid can be adjusted below.'); }, 'Listening for the beat'); e.target.value = ''; }}/>
     {keyDialog && <Modal title="A little help from AI" close={() => setKeyDialog(false)}><p>Connect your own OpenAI API key for media analysis, story planning, and editor chat.</p>
       <Field label="OpenAI API key" hint="Kept only in this tab’s memory. It is never included in saved projects."><input type="password" autoComplete="off" value={key} placeholder="Your API key" onChange={e => { setKey(e.target.value); setKeyStatus(''); }}/></Field>
@@ -514,12 +571,12 @@ export default function App() {
       }}/>}
     {refreshDialog && <Modal title="Refresh your film" close={() => setRefreshDialog(false)}>
       <p>New memories or a different direction? Update the film while keeping locked moments and your chosen soundtrack.</p>
-      <div className="refresh-option"><h3>Update story & render</h3><p>Analyze new or changed media, reuse completed analyses, write a fresh story, and render the result. Uses your remaining AI allowance.</p>
+      <div className="refresh-option"><h3>Update story & preview</h3><p>Analyze new or changed media, reuse completed analyses, write a fresh story, and prepare the timed edit for review. Uses your remaining AI allowance. Render when you’re ready.</p>
         <label className="check-label"><input type="checkbox" checked={forceAnalysis} onChange={e => setForceAnalysis(e.target.checked)}/>Also reanalyze existing media</label>
-        <button className="button primary" onClick={() => { setRefreshDialog(false); void automatic(forceAnalysis); }}><Sparkles size={16}/>Update story & render</button></div>
+        <button className="button primary" onClick={() => { setRefreshDialog(false); void automatic(forceAnalysis); }}><Sparkles size={16}/>Update story & preview</button></div>
       <div className="refresh-option"><h3>Apply updated settings</h3><p>Keep your shot selection and story. Update landscape/portrait, resolution, captions, smart framing, audio, and duration, and adjust unlocked cuts to the current music. No AI credits.</p>
         <button className="button secondary" disabled={!project.shots.length} onClick={() => { setRefreshDialog(false); setSettingsRefresh(true); setSettingsDialog(true); }}><Settings2 size={16}/>Apply updated settings</button></div>
-      <p className="muted small-text">Preview the changes, then render a new download. Choosing a track in Music already updates timing. Use Update story & render when you want new footage or a different storyboard. Undo restores an earlier edit.</p>
+      <p className="muted small-text">Preview the changes, then render a new download. Choosing a track in Music already updates timing. Use Update story & preview when you want new footage or a different storyboard. Undo restores an earlier edit.</p>
     </Modal>}
     {asset && <AssetDialog asset={asset} settings={project.settings} linked={files.has(asset.id)} close={() => setSelectedAsset(null)} save={saveAsset} disabled={!!job}
       refine={() => { setSelectedAsset(null); if (!key) setKeyDialog(true); else void run(signal => refineAsset(asset, client(), signal), 'Inspecting highlights'); }}/>}

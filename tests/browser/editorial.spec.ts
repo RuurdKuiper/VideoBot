@@ -69,8 +69,10 @@ test('smart portrait framing crops a localized ship and preserves wide scenery i
   const p = await snapshot(page, 'framing-import');
   p.settings = { ...p.settings, duration: 8, resolution: 480, aspect: 'portrait', motion: false, captions: false, fade: 0 };
   p.assets.forEach((a: any) => { a.analysis = { key: 'fixture', model: 'controlled-fixture', summary: a.name, tags: [], mood: 'calm', quality: .95,
-    highlights: [], framing: { mode: a.name === 'ship.svg' ? 'subject' : 'preserve', x: .68, y: .43, width: .12, height: .15,
-      confidence: .95, consistency: 'consistent', reason: a.name === 'ship.svg' ? 'A small ship surrounded by open water.' : 'The complete landscape is the composition.' } }; });
+    highlights: [], framing: { mode: a.name === 'ship.svg' ? 'subject' : 'preserve', x: a.name === 'ship.svg' ? .68 : 0,
+      y: a.name === 'ship.svg' ? .43 : 0, width: a.name === 'ship.svg' ? .12 : 1, height: a.name === 'ship.svg' ? .15 : 1,
+      focusX: a.name === 'ship.svg' ? .74 : .5, focusY: .5, preserveReason: a.name === 'ship.svg' ? 'none' : 'essential_subjects',
+      confidence: .95, consistency: 'consistent', reason: a.name === 'ship.svg' ? 'A small ship surrounded by open water.' : 'Both edge landmarks are indispensable to the comparison.' } }; });
   await page.getByLabel('Open saved project').setInputFiles({ name: 'framing.videobot.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(p)) });
   await expect(page.getByText('Project opened. Select your original files to relink them.')).toBeVisible();
   await page.getByLabel('Import photos and videos').setInputFiles(sources);
@@ -122,7 +124,7 @@ test('parallel media analysis handles every asset and a repeat uses the cache', 
     const w = context.candidates[0];
     const result = { summary: 'A controlled travel test scene', tags: ['landscape'], mood: 'calm', quality: .8,
       highlights: [{ start: context.type === 'photo' ? 0 : w.start, end: context.type === 'photo' ? 0 : w.end, description: 'A readable moment', score: .8 }],
-      framing: { mode: 'preserve', x: 0, y: 0, width: 1, height: 1, confidence: .9, consistency: 'unknown', reason: 'The full scene matters.' } };
+      framing: { mode: 'subject', x: 0, y: 0, width: 1, height: 1, focusX: .5, focusY: .5, preserveReason: 'none', confidence: .9, consistency: 'unknown', reason: 'Center the main landscape feature.' } };
     await route.fulfill({ json: { status: 'completed', usage: { input_tokens: 100, output_tokens: 100 },
       output: [{ content: [{ type: 'output_text', text: JSON.stringify(result) }] }] } });
   });
@@ -143,4 +145,160 @@ test('parallel media analysis handles every asset and a repeat uses the cache', 
   await page.getByRole('button', { name: 'Continue analysis', exact: true }).click();
   await expect(page.locator('.job-banner')).toHaveCount(0);
   expect(calls).toBe(4);
+});
+
+test('automatic creation and story refresh prepare a complete edit without encoding until explicitly rendered', async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).__encodedFrames = 0;
+    const encode = VideoEncoder.prototype.encode;
+    VideoEncoder.prototype.encode = function(...args: Parameters<typeof encode>) {
+      (window as any).__encodedFrames++; return encode.apply(this, args);
+    };
+  });
+  let calls = 0;
+  await page.route('https://api.openai.com/v1/responses', async route => {
+    calls++;
+    const context = JSON.parse(route.request().postDataJSON().input[0].content[0].text);
+    const w = context.candidates?.[0];
+    const result = !context.media && !context.candidates ? {
+      mode: 'subject', x: .3, y: .2, width: .3, height: .4, focusX: .45, focusY: .4,
+      preserveReason: 'none', confidence: .9, consistency: 'unknown', reason: 'Frame the main subject instead of the whole background.',
+    } : context.media ? {
+      title: 'A trip ready for review', summary: 'A chronological edit with a calm soundtrack.', mood: 'calm',
+      chapters: [{ title: 'The journey', summary: 'A few memorable scenes.', assetIds: context.media.map((a: any) => a.id) }],
+      shots: context.media.map((a: any, i: number) => ({ assetId: a.id, start: a.type === 'photo' ? 0 : a.candidates[0].start,
+        end: a.type === 'photo' ? 0 : a.candidates[0].end, duration: 1.3, caption: 'Memory ' + (i + 1), reason: 'A readable scene.',
+        role: i === 0 ? 'establish' : i === context.media.length - 1 ? 'payoff' : 'detail', scale: 'unknown',
+        usableIn: a.type === 'photo' ? null : a.candidates[0].start, usableOut: a.type === 'photo' ? null : a.candidates[0].end,
+        eventIn: null, eventOut: null, candidateId: a.candidates[0].id })),
+      soundtrack: { trackId: 'acoustic', reason: 'A calm acoustic track for the quiet landscape scenes.' },
+    } : { summary: 'A travel scene', tags: ['landscape'], mood: 'calm', quality: .9,
+      highlights: [{ start: context.type === 'photo' ? 0 : w.start, end: context.type === 'photo' ? 0 : w.end, description: 'A readable scene.', score: .9 }],
+      framing: { mode: 'subject', x: 0, y: 0, width: 1, height: 1, focusX: .5, focusY: .5, preserveReason: 'none', confidence: .9, consistency: 'unknown', reason: 'Center the main landscape feature.' } };
+    await route.fulfill({ json: { status: 'completed', usage: { input_tokens: 100, output_tokens: 100 },
+      output: [{ content: [{ type: 'output_text', text: JSON.stringify(result) }] }] } });
+  });
+  await page.goto('/');
+  await page.getByLabel('Import photos and videos').setInputFiles(['public/demo/desert.svg', 'public/demo/mountains.svg', 'public/demo/coast.mp4']);
+  await expect(page.locator('.media-card')).toHaveCount(3);
+  await page.getByRole('button', { name: 'Project settings', exact: true }).click();
+  await page.getByLabel('Target duration (seconds)', { exact: true }).fill('4');
+  await page.getByLabel('Resolution', { exact: true }).selectOption('480');
+  await page.getByRole('button', { name: 'Apply settings', exact: true }).click();
+  await page.getByRole('button', { name: 'Connect AI', exact: true }).click();
+  await page.getByLabel('OpenAI API key', { exact: true }).fill('controlled-test-key');
+  await page.getByRole('button', { name: 'Use this key', exact: true }).click();
+  await page.getByRole('button', { name: 'Create automatically', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'A film that feels like you.' })).toBeVisible();
+  await expect(page.locator('.job-banner')).toHaveCount(0);
+  expect(calls).toBe(4);
+  const draft = await snapshot(page, 'automatic-review');
+  expect(draft.assets.every((a: any) => a.analysis && a.technical)).toBe(true);
+  expect(draft.story.title).toBe('A trip ready for review'); expect(draft.shots).toHaveLength(3);
+  expect(draft.musicId).toBe('acoustic'); expect(draft.musicChosenByUser).toBe(false);
+  expect(draft.shots.at(-1).timelineStart + draft.shots.at(-1).duration).toBe(4);
+  expect(await page.evaluate(() => (window as any).__encodedFrames)).toBe(0);
+  // Reopen compatible v4 analyses which had only blanket preserve advice. Only selected crops need new AI evidence.
+  const legacy = structuredClone(draft);
+  for (const a of legacy.assets) {
+    a.analysis.key = ['analysis-v4-editorial', a.id, legacy.settings.visionModel, legacy.settings.samples, '768-low'].join(':');
+    a.analysis.framing = { mode: 'preserve', x: 0, y: 0, width: 1, height: 1, confidence: .9, consistency: 'unknown', reason: 'Preserve the entire scene and its context.' };
+  }
+  for (const s of legacy.shots) { delete s.framing; s.fit = 'blur'; s.framingMode = 'auto'; }
+  await page.getByLabel('Open saved project').setInputFiles({ name: 'legacy.videobot.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(legacy)) });
+  await expect(page.getByText('Project opened. Select your original files to relink them.')).toBeVisible();
+  await page.getByLabel('Import photos and videos').setInputFiles(['public/demo/desert.svg', 'public/demo/mountains.svg', 'public/demo/coast.mp4']);
+  await expect(page.locator('.job-banner')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Import Gather your memories' }).click();
+  await page.getByRole('button', { name: 'Create automatically', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'A film that feels like you.' })).toBeVisible();
+  await expect(page.locator('.job-banner')).toHaveCount(0);
+  expect(calls).toBe(8); // One story and three selected-shot crop refinements; no repeated asset analysis.
+  expect((await snapshot(page, 'automatic-legacy-crops')).shots.every((s: any) => s.framing?.focusX != null)).toBe(true);
+  expect(await page.evaluate(() => (window as any).__encodedFrames)).toBe(0);
+  await page.getByRole('button', { name: 'Refresh film', exact: true }).click();
+  await page.getByRole('button', { name: 'Update story & preview', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'A film that feels like you.' })).toBeVisible();
+  await expect(page.locator('.job-banner')).toHaveCount(0);
+  expect(calls).toBe(9); // Cached media and crop evidence; only the storyboard was requested again.
+  expect(await page.evaluate(() => (window as any).__encodedFrames)).toBe(0);
+  await page.getByRole('button', { name: 'Finish film', exact: true }).click();
+  expect(await page.evaluate(() => (window as any).__encodedFrames)).toBe(0);
+  await page.getByRole('button', { name: 'Render my film', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Worth watching again.' })).toBeVisible({ timeout: 60000 });
+  expect(await page.evaluate(() => (window as any).__encodedFrames)).toBeGreaterThan(0);
+});
+
+test('auto choose alternative replaces one shot, supports AI or local selection, Undo and locks', async ({ page }) => {
+  let calls = 0;
+  await page.route('https://api.openai.com/v1/responses', async route => {
+    calls++; const context = JSON.parse(route.request().postDataJSON().input[0].content[0].text);
+    await route.fulfill({ json: { status: 'completed', usage: { input_tokens: 100, output_tokens: 100 }, output: [{ content: [{ type: 'output_text',
+      text: JSON.stringify(context.candidates ? { candidateId: context.candidates[0].id, reason: 'An alternative view with the same story purpose.', caption: 'Another memory' }
+        : { mode: 'subject', x: .3, y: .2, width: .4, height: .4, focusX: .5, focusY: .4, preserveReason: 'none',
+          confidence: .9, consistency: 'unknown', reason: 'Compose around the main subject.' }) }] }] } });
+  });
+  await page.goto('/'); await page.getByRole('button', { name: 'Try a sample trip' }).click();
+  await page.getByRole('button', { name: 'Finish film', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Project settings', exact: true }).click();
+  await page.getByLabel('Keep chronological order', { exact: true }).uncheck();
+  await page.getByRole('button', { name: 'Apply settings', exact: true }).click();
+  await page.getByLabel('Import photos and videos').setInputFiles({ name: 'alternative.svg', mimeType: 'image/svg+xml',
+    buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><rect width="1920" height="1080" fill="#4c917b"/></svg>') });
+  await expect(page.locator('.job-banner')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Edit shot 2', exact: true }).click();
+  const before = await snapshot(page, 'alternative-before'), target = before.shots[1];
+  const alternative = page.getByRole('button', { name: 'Auto choose alternative', exact: true });
+  const remove = await page.getByRole('button', { name: 'Remove shot', exact: true }).boundingBox(), choose = await alternative.boundingBox();
+  expect(choose!.x).toBeGreaterThan(remove!.x); expect(Math.abs(choose!.y - remove!.y)).toBeLessThan(2);
+  await alternative.click(); await expect(page.locator('.job-banner')).toHaveCount(0);
+  const after = await snapshot(page, 'alternative-after');
+  expect(after.shots[1].id).toBe(target.id); expect(after.shots[1].duration).toBe(target.duration);
+  expect(after.assets.find((a: any) => a.id === after.shots[1].assetId).name).toBe('alternative.svg');
+  expect(after.shots.filter((s: any) => s.id !== target.id)).toEqual(before.shots.filter((s: any) => s.id !== target.id));
+  expect(calls).toBe(0);
+  await page.getByRole('button', { name: 'Undo edit', exact: true }).click();
+  expect((await snapshot(page, 'alternative-undo')).shots).toEqual(before.shots);
+  await page.getByRole('button', { name: 'Connect AI', exact: true }).click();
+  await page.getByLabel('OpenAI API key', { exact: true }).fill('controlled-test-key');
+  await page.getByRole('button', { name: 'Use this key', exact: true }).click();
+  await alternative.click(); await expect(page.locator('.job-banner')).toHaveCount(0);
+  expect(calls).toBe(2); await expect(page.getByLabel('Caption', { exact: true })).toHaveValue('Another memory');
+  expect((await snapshot(page, 'alternative-ai-usage')).usage).toHaveLength(2);
+  await page.getByRole('button', { name: 'Lock shot', exact: true }).click();
+  await expect(alternative).toBeDisabled();
+});
+
+test('AI crop refinement anchors a subject detail and persists through format changes and reopening', async ({ page }) => {
+  let calls = 0;
+  await page.route('https://api.openai.com/v1/responses', async route => {
+    calls++;
+    await route.fulfill({ json: { status: 'completed', usage: { input_tokens: 100, output_tokens: 100 }, output: [{ content: [{ type: 'output_text',
+      text: JSON.stringify({ mode: 'subject', x: .4, y: .06, width: .3, height: .85, focusX: .55, focusY: .2, preserveReason: 'none',
+        confidence: .95, consistency: 'unknown', reason: 'An intentional head-and-neck detail; the background context is secondary.' }) }] }] } });
+  });
+  await page.goto('/');
+  await page.getByLabel('Import photos and videos').setInputFiles({ name: 'portrait-subject.svg', mimeType: 'image/svg+xml',
+    buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920"><rect width="1080" height="1920" fill="#82acb0"/><rect x="500" y="200" width="200" height="400" fill="#de7740"/></svg>') });
+  await expect(page.locator('.media-card')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Quick local draft', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit shot 1', exact: true }).click();
+  await page.getByRole('button', { name: 'Connect AI', exact: true }).click();
+  await page.getByLabel('OpenAI API key', { exact: true }).fill('controlled-test-key');
+  await page.getByRole('button', { name: 'Use this key', exact: true }).click();
+  await page.getByRole('button', { name: 'Refine crop with AI', exact: true }).click();
+  await expect(page.locator('.job-banner')).toHaveCount(0);
+  const refined = await snapshot(page, 'crop-refined');
+  expect(refined.shots[0]).toMatchObject({ fit: 'cover', focalY: .2, framing: { focusY: .2, preserveReason: 'none' } });
+  for (const aspect of ['portrait', 'landscape']) {
+    await page.getByRole('button', { name: 'Project settings', exact: true }).click();
+    await page.getByLabel('Output shape', { exact: true }).selectOption(aspect);
+    await page.getByRole('button', { name: 'Apply settings', exact: true }).click();
+  }
+  const saved = await snapshot(page, 'crop-refined-saved');
+  expect(saved.shots[0].focalY).toBe(.2);
+  await page.getByLabel('Open saved project').setInputFiles({ name: 'crop.videobot.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(saved)) });
+  await expect(page.getByText('Project opened. Select your original files to relink them.')).toBeVisible();
+  expect((await snapshot(page, 'crop-refined-reopened')).shots[0].focalY).toBe(.2);
+  expect(calls).toBe(1);
 });

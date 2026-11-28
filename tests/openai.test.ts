@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { AnalysisResponseSchema, StoryResponseSchema, defaults, type Usage } from '../src/domain';
-import { OpenAIClient, BudgetError, EditResponseSchema } from '../src/openai';
+import { AnalysisResponseSchema, FramingResponseSchema, StoryResponseSchema, defaults, type Usage } from '../src/domain';
+import { OpenAIClient, BudgetError, EditResponseSchema, AlternativeResponseSchema } from '../src/openai';
 
 afterEach(() => vi.unstubAllGlobals());
 const schema = z.object({ message: z.string() });
@@ -15,7 +15,7 @@ describe('OpenAI request allowance and metering', () => {
       }
       for (const child of Object.values(node)) if (Array.isArray(child)) child.forEach(visit); else if (typeof child === 'object') visit(child);
     };
-    for (const schema of [AnalysisResponseSchema, StoryResponseSchema, EditResponseSchema]) visit(z.toJSONSchema(schema));
+    for (const schema of [AnalysisResponseSchema, FramingResponseSchema, StoryResponseSchema, EditResponseSchema, AlternativeResponseSchema]) visit(z.toJSONSchema(schema));
   });
   it('refuses a request before network access when its reservation exceeds the allowance', async () => {
     const fetch = vi.fn(); vi.stubGlobal('fetch', fetch);

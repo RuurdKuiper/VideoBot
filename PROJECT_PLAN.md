@@ -27,7 +27,7 @@ Make a very easy video editor that automatically turns a trip's photos and video
 | Script | Visual story, chapters, shot plan, and optional on-screen text; no spoken narration initially |
 | AI provider | OpenAI; inexpensive models for repetitive analysis, stronger reasoning for story planning |
 | Default AI budget | US$1 per project, adjustable by the user |
-| Interaction | One automatic creation action plus sequential inspection/editing stages and persistent editor chat |
+| Interaction | Automatic preparation through editable preview; explicit final rendering; sequential stages and persistent editor chat |
 | Deliverables | Playable preview, downloadable final MP4, and a downloadable/reopenable project |
 
 The adjustable length/resolution settings must not become permanently hard-coded five-minute/1080p restrictions. Higher settings remain subject to measured device and codec capabilities.
@@ -128,7 +128,7 @@ Provide six sequential stages. Users can inspect or revisit each stage, but the 
 | Edit | Playable preview; shot cards; timeline; waveform and beat markers; trims, crop/fit controls, captions, audio controls, and locks |
 | Export | Quality settings; capability/resource feedback; render progress and cancellation; final playback; MP4 and project downloads |
 
-The primary action is Create automatically. Initial preferences should have sensible defaults. The user can subsequently make manual changes or request revisions in chat.
+The primary action is Create automatically. It prepares analysis, story, music and timing, then opens the editable preview. Final rendering starts only through Render my film. Initial preferences should have sensible defaults. The user can make manual changes or request revisions in chat before rendering.
 
 Story planning establishes mood and narrative. Choose music before finalizing detailed shot durations so the edit follows both the story and the track.
 
@@ -307,7 +307,7 @@ Exit criterion: the app produces a coherent chronological story and chooses usab
 - [x] Provide shot cards, timeline/waveform/beat visualization, manual trims, and locks.
 - [x] Verify preview/export agreement and requested runtime at output-frame precision.
 
-Exit criterion: Create automatically yields a playable, musically timed draft and a real final export.
+Exit criterion: Create automatically yields a playable, musically timed draft for review; a separate explicit rendering action produces the final export.
 
 ### M6 — Conversational revisions
 
@@ -428,14 +428,14 @@ E1 and E2 are implemented together so quality screening survives timing. Current
 - [x] Limit automatic photo holds; return a shorter purposeful film rather than padding or expanding into rejected footage. Explicit manual holds remain available.
 - [x] Compact editing rules from this guide go to analysis, story and chat. Story roles, observed framing variety, honest chronological opening/closing, action readability, and cinematic/energetic/reflective style.
 - [x] Story AI selects a track and rationale from the actual available catalog. Local fallback and Choose for me use mood, style, energy, tempo and duration; manual/original-sound choices persist.
-- [x] Smart framing: subject-region evidence supports opposite-orientation crops with margin; wide/uncertain compositions retain the full image. Static focal centers and manual overrides persist; preview/export use shared coordinates. Full-image photo motion preserves fitted bounds.
+- [x] Smart framing: prefer a main-subject crop or detail, including modest subject-based zoom when aspect ratios match. Only explicit essential action/subjects that cannot fit justify full-image fitting. Static focal centers and manual overrides persist; preview/export use shared coordinates.
 - [x] Replace Just retime with Apply updated settings: open settings for format, resolution, captions, framing, audio, duration and music timing on the existing selection without AI. Preview, then render a new download.
 - [x] Complete browser/live small-media checks and document measurements: 51 unit tests, 14 default browser tests, the separate five-minute encoding benchmark, actual rendered crop/codec/audio checks, and a guarded small Namibia AI workflow. Total API testing approximately US$0.0271.
 - [x] Publish the follow-up and verify the hosted settings, quality-worker, framing, music, removal and export flow. Source commit 73049d6; Actions run 46153456049 passed build/deploy. Hosted Chrome exported a 20-second 480×854 portrait H.264/AAC MP4, loaded all seven tracks, applied settings, chose music, and removed/restored media without AI requests or page errors. The .env URL returns 404.
 - [ ] Human same-assets editorial preference comparison; passing constraint tests alone does not prove consistently more engaging films.
 - [ ] E4 remaining: independent audio/J/L-cuts, color matching, optional stabilization and a separate bounded assembled-film review. Story generation includes a compact self-check, not a separate video-review call.
 
-Existing v3 AI analyses remain reusable to avoid automatic paid reanalysis. They lack subject-region evidence, so smart framing keeps the full composition until explicitly reanalyzed. New paid analyses use the v4 editorial schema; local technical caches are independent of AI calls.
+Existing v3/v4 AI analyses remain reusable to avoid whole-collection paid reanalysis. Automatic creation obtains focal evidence for selected shots when missing; individual crop refinement is also available. New paid analyses use the v5 crop schema, with optional legacy-compatible focal-point and essential-preservation fields. Local technical caches remain independent of AI calls.
 
 Cost approach: free/local metadata and temporal scans, inexpensive AI on informative candidate windows, reusable cached analyses, stronger-model story planning, and optional review within the existing allowance. Use a few test images/clips and same-input preference comparisons; no full-trip paid reanalysis.
 
@@ -447,3 +447,29 @@ The field guide's implementation appendix contains detailed candidate fields, tr
 - [x] Use a compact 72-pixel desktop row with the heading beside a two-line input, stacking on narrow screens. Preserve the empty import screen and the existing project brief value.
 - [x] Verify at 1024, 1366 and 1512 pixels wide with a 768-pixel viewport height: the first media images remain visible in full; filters preserve the brief and only one input is rendered. Existing sample-trip browser check, 51 unit tests, build and secret checks passed without AI calls.
 - [x] Confirm Create automatically already selects an available soundtrack from story mood/style before timing and rendering. Explicit manual selections remain respected; Choose for me restores automatic selection. This confirmation requires no pipeline behavior change.
+
+## 15. Review before rendering
+
+- [x] Create automatically completes analysis, story, soundtrack selection, framing and timing, then opens Edit for review. It does not encode a video.
+- [x] Rename the full Refresh film option to Update story & preview and stop at the same editable preview. Cached analysis, explicit music choices and locked shots retain their existing behavior.
+- [x] Start final encoding only through the explicit Render my film action. Finish film opens the export screen without starting a render.
+- [x] Update the optional real-media test to review the prepared edit and render explicitly, and update the workflow documentation. This supersedes earlier automatic-render descriptions.
+- [x] Verify with 51 unit tests, a targeted browser regression with mocked AI responses and instrumented VideoEncoder calls, build and secret checks. Creation and refresh encode zero frames; explicit rendering still creates a video. No paid API calls are needed for this change.
+
+## 16. Crop-first smart framing
+
+- [x] Replace the conservative full-composition bias with active primary-subject framing. Background water, scenery and secondary animals are not automatically essential; intentional head/neck/detail views are valid.
+- [x] Add normalized focal anchors and explicit exceptional-preservation reasons to AI framing data. Retain full-image fitting only for high-confidence essential action/subjects that cannot fit the crop. Missing or legacy blanket preserve advice uses a crop, not automatic letterboxing.
+- [x] Add modest subject-based zoom, including matching aspect ratios, capped at 1.6× and constrained by available source pixels. Preview/export share crop center and zoom. Manual center/zoom/fit controls remain available.
+- [x] Recompute unlocked automatic framing on project load, Undo, settings changes and retiming; keep manual overrides and locks. Reuse v3/v4 summaries and refine only selected missing crop evidence during automatic preparation, within the allowance.
+- [x] Add Refine crop with AI for a selected source interval, using a few samples and the creative brief. Persist its per-shot framing through format changes and project reopening.
+- [x] Verify controlled crop geometry/content, cache compatibility, strict output contracts and a real supplied giraffe/waterhole clip. The real crop uses focal X=0.36 and produces a five-second 720×1280 H.264 video. Crops remain static; unseen subject movement is not tracked.
+
+## 17. Automatic alternative shots
+
+- [x] Add Auto choose alternative immediately beside Remove shot, disabled for locked shots and active jobs.
+- [x] Build candidates from included, linked, usable footage; preserve the selected slot's duration and all neighboring shots. Enforce chronology, non-overlap, source reuse and must-use rules; select a distinct photo or a different video interval.
+- [x] Use cached scene summaries and an inexpensive AI choice when connected, with a local quality/ranking path without a key. Optional crop refinement targets only the selected replacement when focal evidence is missing.
+- [x] Update the chosen shot's grounded caption/reason, clear obsolete action constraints from the replaced moment, update storyboard/chapter references, invalidate old output, and provide Undo. Keep soundtrack choices and overall timing.
+- [x] If no alternative fits or the AI finds no suitable scene, keep the existing edit and explain the constraint.
+- [x] Verify replacement/Undo, unchanged neighbors/music/duration, source windows, chronology, must-use, disabled locks, cache-aware crop refinement and manual rendering. Avoid immediately recycling recently rejected alternatives. Local evidence: 63 unit tests and the 17-test default browser suite; the opt-in encoding benchmark remains separate.
