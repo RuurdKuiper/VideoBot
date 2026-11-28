@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000" role="img" aria-label="A quiet morning among warm desert dunes">
+<title>A quiet morning among warm desert dunes</title><defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#609dac"/><stop offset="1" stop-color="#edcaa5"/></linearGradient>
+<linearGradient id="land" x2="0" y2="1"><stop stop-color="#e9ab70"/><stop offset="1" stop-color="#b76347"/></linearGradient>
+<filter id="haze"><feGaussianBlur stdDeviation="14"/></filter></defs>
+<rect width="1600" height="1000" fill="url(#sky)"/>
+<circle cx="1190" cy="220" r="96" fill="#ffe5ae" opacity=".88"/>
+<ellipse cx="1140" cy="270" rx="220" ry="46" fill="#ffce9d" opacity=".28" filter="url(#haze)"/>
+<path d="M0 530 Q200 450 400 520 T800 480 T1200 520 T1600 460 V1000 H0Z" fill="#daaf86"/>
+<path d="M0 630 Q320 300 700 650 Q940 790 1260 590 Q1430 500 1600 600 V1000 H0Z" fill="url(#land)"/>
+<path d="M0 630 Q320 300 700 650 Q400 550 180 970 H0Z" fill="#f3c38b"/>
+<path d="M520 1000 Q990 500 1600 680 V1000Z" fill="#c17d50"/>
+<path d="M520 1000 Q990 500 1600 680 Q1090 680 920 1000Z" fill="#e8ac72"/>
+<path d="M1180 895 l30 -16 m-19 30 29 -15 m-18 28 27 -14" stroke="#94624b" stroke-width="5" stroke-linecap="round" opacity=".55"/>
+<g fill="#34494b"><path d="M260 720 q-10 -24 2 -48 q16 13 11 33 l5 32Z"/><path d="M269 710 q20 -16 21 -3 q0 13 -15 18Z"/></g></svg>

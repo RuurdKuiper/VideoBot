@@ -1,0 +1,122 @@
+# VideoBot
+
+A browser video editor for travel memories. Import photos and videos, create a chronological film with a fitting soundtrack, then refine it by hand or through editor chat.
+
+**GitHub Pages:** https://ruurdkuiper.github.io/VideoBot/  
+**Implementation plan and progress:** [PROJECT_PLAN.md](PROJECT_PLAN.md)
+
+## Run locally
+
+Use Node.js 24 and npm:
+
+~~~sh
+npm ci
+npm run dev
+~~~
+
+Open the printed local address, normally http://127.0.0.1:5173/. The sample trip works without an API key. Choose **Quick local draft** for an automatic chronological edit without AI; connect your own OpenAI key for visual analysis, story planning, and chat.
+
+The app has no server runtime. The local .env key is used only by optional developer tests; it is never automatically handed to browser visitors.
+
+## Create a film
+
+1. **Import:** select local files or a folder. Up to 500 items are supported. Use the header to change target duration, resolution, and other project settings. Inspect a media card to correct uncertain capture dates, include/exclude it, or mark it as must-use.
+2. **Analysis:** VideoBot analyzes resized photos and timestamped video samples. A local scan favors sharp, visually distinct frames while maintaining time coverage. Selected longer clips can receive a closer pass. Results are cached locally.
+3. **Story:** review a visual story and chronological chapters grounded in your actual media.
+4. **Music:** choose from the seven supplied tracks or upload your own. Music is analyzed locally. Beat grids are estimates and can be corrected using BPM and first-beat controls.
+5. **Edit:** preview the shared timeline, select shots, adjust trims/captions/framing/sound, or lock moments. Ask the editor for changes. Undo restores earlier editing decisions.
+6. **Your film:** render and download an H.264/AAC MP4. Larger exports can write directly to a chosen file in supporting browsers.
+
+**Create automatically** runs analysis, story planning, soundtrack selection, timing, and final rendering. Your explicit soundtrack choice and locked moments are respected.
+
+**Refresh film** is available in the header:
+
+- **Update story & render:** reuse cached analyses, analyze new/changed media, rewrite the story, and render. An explicit checkbox allows paid reanalysis of existing media.
+- **Retime existing edit:** keep the same shots, captions, framing, and overall length while adjusting unlocked cuts to the soundtrack. No AI requests.
+
+Selecting a different soundtrack already retimes the current edit without rewriting its story.
+
+## Projects and privacy
+
+- Original media, music processing, preview, and rendering stay on the device. AI sends selected image samples and text to OpenAI.
+- API keys stay only in tab memory and are cleared on reload. They are excluded from saved projects, logs, and the build. Browser code can access a key used on that page; a shared secret would require a separate protected backend.
+- The default project AI allowance is US$1, editable in settings. Requests reserve estimated cost before starting. Usage includes analysis, story planning, chat, and conservative accounting for uncertain network outcomes. This is a request allowance, not a provider invoice/account cap.
+- The initial models are gpt-6-luna for analysis/simple changes and gpt-6.2-sol for planning. Model IDs and per-million-token rates are configurable.
+- Projects autosave locally. **Download project** saves metadata, analyses, thumbnails, editing instructions, and history; it omits original files and detailed analysis sample images.
+- Reopening a project requires relinking the original files. Media identity is based on a SHA-256 fingerprint of file size and sampled content, independent of filename, so renamed identical files can reconnect.
+- Local browser storage can be cleared or evicted. Download a project backup for important work. **Clear local workspace** removes local project/cache/uploaded-music data and leaves original files intact.
+- Direct Apple album sign-in is deferred. Export/select files from Apple Photos instead.
+
+## Format and performance notes
+
+Initial target: desktop Chrome/Edge with WebCodecs, up to 500 imported assets, five-minute films, and 1080p. Length ceiling, resolution, frame rate, output shape, pacing, and audio levels are adjustable. Large settings remain dependent on device capabilities.
+
+JPEG/PNG/WebP and decodable browser images are supported. SVGs use a safe image-decoding fallback for the bundled demo. HEIC/RAW files that the browser cannot decode are marked for conversion to JPEG/PNG.
+
+MP4/MOV and other Mediabunny-readable video containers work when their codecs can be decoded by the browser. Actual iPhone HEVC MOVs, portrait rotation, capture metadata, and HDR detection were exercised locally. HDR sources are composited into SDR; check the preview's color appearance. This is not a calibrated HDR mastering workflow.
+
+Source timestamps are presentation times rather than frame-index assumptions. Cuts use the final music clock; trim positions use a separate source clock. Export uses bounded decode/encode work and one-second audio mixing chunks. Final video frames target exact runtime; AAC/container duration may include a small encoder-padding tail.
+
+Preview and export share composition instructions. Preview video seeking/playback remains approximate; export uses timestamped decoding.
+
+Music tempo/phase detection is heuristic, especially for quiet, syncopated, or changing-tempo tracks. The editor provides manual correction instead of treating an estimated grid as musical ground truth.
+
+## Checks
+
+~~~sh
+npm test
+npm run build
+npm run check:secrets
+npm run test:e2e
+~~~
+
+Browser tests use an installed Chrome on macOS, or set BROWSER_PATH to your Chrome executable. They also require ffmpeg/ffprobe on PATH. If using Playwright's bundled Chromium elsewhere, install it with npx playwright install chromium.
+
+The extended encoding benchmark uses only generated demo media and no API calls:
+
+~~~sh
+VIDEOBOT_EXTENDED_TESTS=1 npm run test:e2e -- --grep production-size
+~~~
+
+Optional paid tests use OPENAI_API_KEY from a local .env:
+
+~~~sh
+npm run test:live
+npm run test:real
+~~~
+
+The real-media developer test expects the locally provided namib/ and music/ folders; they are ignored by Git. It uses a few photos/MOVs and one song, not the full trip. Live tests maintain an ignored usage ledger and limit each run to at most US$0.50, with a cumulative US$3 test guard. Never enable browser traces containing real keys.
+
+artifacts/ and test-results/ contain local reports, screenshots, and exported test films and are excluded from publication.
+
+## Deployment
+
+The included GitHub Actions workflow checks types/build/tests, scans the distribution, and deploys only dist/ to Pages on main. Set the repository's Pages source to **GitHub Actions**. No OpenAI key or other secret is needed in GitHub Actions.
+
+The workflow sets VIDEOBOT_BASE_PATH from the repository name. For other static hosting, npm run build defaults to relative asset paths. For a manual Pages build:
+
+~~~sh
+VIDEOBOT_BASE_PATH=/VideoBot/ npm run build
+~~~
+
+## Source map
+
+| Module | Responsibility |
+| --- | --- |
+| src/domain.ts | Schemas, settings, project revisions, and undo |
+| src/media.ts | Metadata, fingerprints, image decoding, adaptive video samples |
+| src/features.ts / features.worker.ts | Local image quality/novelty inputs and audio features |
+| src/openai.ts | Structured AI calls, usage reservations, story/chat validation |
+| src/timeline.ts | Chronological selection, source bounds, musical timing |
+| src/audio.ts | Uploaded music inspection and chunked source/music mixing |
+| src/render.ts / Preview.tsx | Shared composition, preview transport, MP4 encoding |
+| src/storage.ts | Local persistence, project files, and downloads |
+| src/App.tsx / Controls.tsx | Six-stage workflow and editor controls |
+
+## Music and dependencies
+
+The seven standard tracks in public/music/ are byte-for-byte copies supplied and explicitly cleared by the project owner for VideoBot. See [music permissions](public/music/LICENSE.md). The optional original synthesized tracks and demo artwork have their own CC0 notices.
+
+The app uses React, Mediabunny, its AAC extension, exifr, idb, Zod, and Lucide. See [third-party notices](public/THIRD_PARTY_NOTICES.txt). The AAC extension is a browser fallback when native AAC encoding is unavailable.
+
+The original [notebook](video-bot-3000.ipynb) is retained as historical reference.

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000" role="img" aria-label="Alpine peaks reflected in a turquoise lake">
+<title>Alpine peaks reflected in a turquoise lake</title><defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#688eae"/><stop offset="1" stop-color="#d0ded8"/></linearGradient>
+<linearGradient id="land" x2="0" y2="1"><stop stop-color="#75c1bb"/><stop offset="1" stop-color="#2a777d"/></linearGradient>
+<filter id="haze"><feGaussianBlur stdDeviation="14"/></filter></defs>
+<rect width="1600" height="1000" fill="url(#sky)"/>
+<circle cx="1240" cy="200" r="76" fill="#f7ecc5"/>
+<g fill="#edf1e3" opacity=".65"><ellipse cx="330" cy="210" rx="160" ry="24"/><ellipse cx="460" cy="220" rx="130" ry="18"/></g>
+<path d="M0 575 L220 275 L370 435 L650 125 L960 480 L1180 250 L1600 590 V720 H0Z" fill="#6d8798"/>
+<path d="M440 368 L650 125 L832 334 L739 300 L675 324 L630 273 L563 350Z" fill="#edf0e5"/>
+<path d="M1120 323 L1180 250 L1330 372 L1220 337 L1196 353 L1162 318Z" fill="#e0e8df"/>
+<path d="M0 570 L240 420 L425 610 L830 380 L1170 620 L1420 400 L1600 570 V720 H0Z" fill="#395d68"/>
+<path d="M0 635 Q600 610 1600 650 V1000 H0Z" fill="url(#land)"/>
+<path d="M240 720 L650 945 L1070 710 M640 740 L830 850 L1120 742" fill="none" stroke="#a2d2c6" stroke-width="7" opacity=".28"/>
+<path d="M0 1000 V690 Q180 710 340 1000Z" fill="#234d50"/>
+<path d="M1600 1000 V665 Q1400 725 1300 1000Z" fill="#31554f"/>
+<g fill="#244f51"><path d="M120 620 l-50 115 h100Z"/><path d="M200 660 l-45 100 h90Z"/><path d="M1510 620 l-60 145 h120Z"/></g>
+<path d="M875 815 Q920 824 965 815 l-18 18 h-52Z" fill="#c0764d"/><path d="M919 814 v-33" stroke="#e5d5b4" stroke-width="5"/></svg>

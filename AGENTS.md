@@ -1,0 +1,30 @@
+# Working on VideoBot
+
+Read PROJECT_PLAN.md before implementing or resuming work. Keep its checklists,
+implementation log, and measured limitations current. README.md describes the
+actual user workflow.
+
+- This is a static browser app hosted on GitHub Pages. Keep original media,
+  editing, audio processing, and rendering local; OpenAI receives selected image
+  samples and text.
+- API keys are memory-only in the app. The local .env is for authorized developer
+  tests; never expose it through Vite, logs, project files, Git, or dist.
+- Current live-test authorization is approximately US$3 cumulative. Use the
+  ignored artifacts/api-test-usage.json ledger and the existing guarded scripts.
+  Test only a few real photos/videos; use synthetic assets for collection limits.
+- namib/ contains private test footage. Root music/ is an ignored source folder.
+  The owner expressly approved the seven copied public/music/ tracks for
+  distribution as the standard library; see its permission notice.
+- Story, manual edits, chat, preview, and export share the same timeline model.
+  Preserve source bounds, chronology, shot locks, explicit music choices, and
+  separation of source timestamps from final soundtrack timestamps.
+- Refresh film must distinguish a cached story/pipeline refresh from local-only
+  soundtrack retiming. Changing music must not trigger AI reanalysis.
+- Keep duration/quality settings in the header. Do not restore the bottom
+  action/settings strip or left-sidebar footer removed at the user's request.
+  Workspace cleanup and storage information belong in the Project settings dialog.
+- Run npm test, npm run build, and npm run check:secrets for source changes.
+  Run relevant browser tests for media, timeline, persistence, and UI changes.
+  Optional paid tests and encoding benchmarks are documented in README.md.
+- Do not claim a browser/codec/performance result without measurement. Current
+  limitations and evidence belong in TESTING.md.

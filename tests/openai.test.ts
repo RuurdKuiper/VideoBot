@@ -1,0 +1,57 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
+import { defaults, type Usage } from '../src/domain';
+import { OpenAIClient, BudgetError } from '../src/openai';
+
+afterEach(() => vi.unstubAllGlobals());
+const schema = z.object({ message: z.string() });
+describe('OpenAI request allowance and metering', () => {
+  it('refuses a request before network access when its reservation exceeds the allowance', async () => {
+    const fetch = vi.fn(); vi.stubGlobal('fetch', fetch);
+    const client = new OpenAIClient('test-key', { ...defaults, budget: 0 }, () => 0, () => {});
+    await expect(client.request('test', schema, '', '')).rejects.toBeInstanceOf(BudgetError);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it('reserves in-flight requests and prevents concurrent overspending', async () => {
+    let finish: (r: Response) => void = () => {};
+    const fetch = vi.fn(() => new Promise<Response>(r => { finish = r; })); vi.stubGlobal('fetch', fetch);
+    const client = new OpenAIClient('test-key', { ...defaults, budget: 0.002 }, () => 0, () => {});
+    const first = client.request('test', schema, '', '');
+    await expect(client.request('test', schema, '', '')).rejects.toBeInstanceOf(BudgetError);
+    finish(new Response(JSON.stringify({ status: 'completed', usage: { input_tokens: 200, output_tokens: 100 },
+      output: [{ content: [{ type: 'output_text', text: '{"message":"done"}' }] }] })));
+    await first;
+  });
+  it('records billed usage even when the response is incomplete', async () => {
+    const entries: Usage[] = [];
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ status: 'incomplete', usage: { input_tokens: 1000, output_tokens: 2000 }, output: [] }))));
+    const client = new OpenAIClient('test-key', defaults, () => 0, u => entries.push(u));
+    await expect(client.request('test', schema, '', '')).rejects.toThrow('output limit');
+    expect(entries[0].cost).toBeCloseTo(0.0011);
+  });
+  it('charges a conservative estimate for an uncertain network outcome instead of retrying it', async () => {
+    const entries: Usage[] = [], fetch = vi.fn(async () => { throw new TypeError('Network failed'); }); vi.stubGlobal('fetch', fetch);
+    const client = new OpenAIClient('test-key', defaults, () => 0, u => entries.push(u));
+    await expect(client.request('test', schema, '', '')).rejects.toThrow('Network');
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(entries[0].estimated).toBe(true);
+    expect(entries[0].cost).toBeGreaterThan(0);
+  });
+  it('sends structured, non-stored requests without putting the key in the request body', async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ status: 'completed', usage: { input_tokens: 1, output_tokens: 1 },
+      output: [{ content: [{ type: 'output_text', text: '{"message":"ok"}' }] }] }))); vi.stubGlobal('fetch', fetch);
+    const client = new OpenAIClient('test-key', defaults, () => 0, () => {});
+    await client.request('test', schema, '', '');
+    const body = String((fetch.mock.calls[0] as any)[1].body);
+    expect(body).not.toContain('test-key'); expect(JSON.parse(body).store).toBe(false);
+    expect(JSON.parse(body).text.format.strict).toBe(true);
+  });
+  it('retains conservative metering if an accepted response cannot be read', async () => {
+    const entries: Usage[] = [];
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('invalid JSON')));
+    const client = new OpenAIClient('test-key', defaults, () => 0, u => entries.push(u));
+    await expect(client.request('test', schema, '', '')).rejects.toThrow();
+    expect(entries).toHaveLength(1); expect(entries[0].estimated).toBe(true);
+    expect(entries[0].cost).toBeGreaterThan(0);
+  });
+});

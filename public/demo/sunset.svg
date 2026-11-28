@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1400" viewBox="0 0 1000 1400" role="img" aria-label="Palm silhouettes beside a coral sunset">
+<title>Palm silhouettes beside a coral sunset</title><defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#5b6d98"/><stop offset="1" stop-color="#efaf9a"/></linearGradient>
+<linearGradient id="land" x2="0" y2="1"><stop stop-color="#c99a9c"/><stop offset="1" stop-color="#477b8d"/></linearGradient>
+<filter id="haze"><feGaussianBlur stdDeviation="14"/></filter></defs>
+<rect width="1000" height="1400" fill="url(#sky)"/>
+<circle cx="650" cy="570" r="126" fill="#f9cf9c"/>
+<path d="M0 710 Q400 680 1000 720 V1400 H0Z" fill="url(#land)"/>
+<g stroke="#efd1a8" fill="none" stroke-linecap="round" opacity=".55"><path d="M510 780 h270" stroke-width="8"/><path d="M450 830 h380" stroke-width="6"/><path d="M535 890 h220" stroke-width="5"/><path d="M450 955 h360" stroke-width="7"/></g>
+<path d="M0 1210 Q220 1000 520 1180 T1000 1170 V1400 H0Z" fill="#4d6775"/>
+<path d="M0 1330 Q370 1140 1000 1290 V1400 H0Z" fill="#314e60"/>
+<path d="M170 1280 Q255 700 230 470" stroke="#253e4d" stroke-width="36" fill="none"/>
+<g fill="#253e4d"><path d="M230 475 Q80 295 20 490 Q95 425 230 475Z"/><path d="M230 475 Q130 195 330 275 Q225 295 230 475Z"/><path d="M230 475 Q380 220 495 390 Q360 355 230 475Z"/><path d="M230 475 Q510 365 535 590 Q390 460 230 475Z"/><path d="M230 475 Q340 480 315 690 Q280 550 230 475Z"/></g>
+<path d="M720 1070 q15 -9 30 0 m40 10 q15 -9 30 0" stroke="#365565" stroke-width="5" fill="none"/></svg>

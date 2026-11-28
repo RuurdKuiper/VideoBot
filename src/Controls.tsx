@@ -1,0 +1,127 @@
+import { cloneElement, isValidElement, useEffect, useId, useState, type ReactNode, type ReactElement } from 'react';
+import { X, Lock, Trash2 } from 'lucide-react';
+import { dimensions, type Asset, type Settings, type Shot } from './domain';
+
+export function Modal({ title, children, close, wide = false }: { title: string; children: ReactNode; close: () => void; wide?: boolean }) {
+  useEffect(() => {
+    const old = document.activeElement as HTMLElement | null;
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close();
+      if (e.key === 'Tab') {
+        const items = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"] button, [role="dialog"] input, [role="dialog"] select, [role="dialog"] textarea, [role="dialog"] a')).filter(el => !el.hasAttribute('disabled'));
+        if (e.shiftKey && document.activeElement === items[0]) { e.preventDefault(); items.at(-1)?.focus(); }
+        else if (!e.shiftKey && document.activeElement === items.at(-1)) { e.preventDefault(); items[0]?.focus(); }
+      }
+    };
+    document.addEventListener('keydown', handler);
+    document.querySelector<HTMLElement>('[role="dialog"] input, [role="dialog"] button')?.focus();
+    return () => { document.removeEventListener('keydown', handler); old?.focus(); };
+  }, []);
+  return <div className="modal-backdrop" onClick={e => { if (e.target === e.currentTarget) close(); }}>
+    <section role="dialog" aria-modal="true" aria-label={title} className={'modal ' + (wide ? 'wide' : '')}>
+      <header><h2>{title}</h2><button className="icon-button" aria-label="Close dialog" onClick={close}><X size={20}/></button></header>
+      {children}
+    </section>
+  </div>;
+}
+export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
+  const id = useId();
+  return <div className="field"><label htmlFor={id}>{label}</label>
+    {isValidElement(children) ? cloneElement(children as ReactElement<Record<string, unknown>>, { id, 'aria-describedby': hint ? id + '-hint' : undefined }) : children}
+    {hint && <small id={id + '-hint'}>{hint}</small>}</div>;
+}
+export function SettingsDialog({ value, save, close, storageLabel, clearWorkspace }: {
+  value: Settings; save: (s: Settings) => void; close: () => void; storageLabel: string; clearWorkspace: () => void;
+}) {
+  const [s, set] = useState(value);
+  const update = <K extends keyof Settings>(key: K, val: Settings[K]) => set(old => ({ ...old, [key]: val }));
+  const { width, height } = dimensions(s);
+  return <Modal title="Make it your film" close={close} wide>
+    <p className="muted">Set the pace, the frame, and your AI allowance. These settings stay with this project.</p>
+    <div className="settings-grid">
+      <Field label="Target duration (seconds)"><input type="number" min="3" max={s.maxDuration} value={s.duration} onChange={e => update('duration', +e.target.value)}/></Field>
+      <Field label="Duration ceiling (seconds)" hint="Adjustable; longer films need more time and storage."><input type="number" min="3" max="3600" value={s.maxDuration} onChange={e => update('maxDuration', +e.target.value)}/></Field>
+      <Field label="Output shape"><select value={s.aspect} onChange={e => update('aspect', e.target.value as Settings['aspect'])}><option value="landscape">Landscape · 16:9</option><option value="portrait">Portrait · 9:16</option><option value="square">Square · 1:1</option></select></Field>
+      <Field label="Resolution" hint={width + ' × ' + height + ' pixels; support depends on your device.'}><select value={s.resolution} onChange={e => update('resolution', +e.target.value)}>{[480,720,1080,1440,2160].map(n => <option key={n} value={n}>{n}p</option>)}</select></Field>
+      <Field label="Frame rate"><select value={s.fps} onChange={e => update('fps', +e.target.value as Settings['fps'])}>{[24,30,60].map(n => <option key={n} value={n}>{n} fps</option>)}</select></Field>
+      <Field label="Average shot length (seconds)"><input type="number" min="1" max="20" value={s.averageShot} onChange={e => update('averageShot', +e.target.value)}/></Field>
+      <Field label="Maximum shots per source"><input type="number" min="1" max="10" value={s.maxPerSource} onChange={e => update('maxPerSource', +e.target.value)}/></Field>
+      <Field label="Mixed orientations"><select value={s.fit} onChange={e => update('fit', e.target.value as Settings['fit'])}><option value="blur">Fit with soft background</option><option value="contain">Fit with dark bars</option><option value="cover">Crop to fill</option></select></Field>
+      <Field label="Music volume"><input type="range" min="0" max="1" step="0.01" value={s.musicVolume} onChange={e => update('musicVolume', +e.target.value)}/></Field>
+      <Field label="Original audio volume"><input type="range" min="0" max="1" step="0.01" value={s.originalVolume} onChange={e => update('originalVolume', +e.target.value)}/></Field>
+      <Field label="Ending fade (seconds)"><input type="number" min="0" max="5" step="0.5" value={s.fade} onChange={e => update('fade', +e.target.value)}/></Field>
+      <Field label="AI allowance (US$)" hint="Includes analysis, story, and chat. This is a request allowance, not an account billing cap."><input type="number" min="0" max="100" step="0.25" value={s.budget} onChange={e => update('budget', +e.target.value)}/></Field>
+    </div>
+    <div className="check-row"><label><input type="checkbox" checked={s.chronological} onChange={e => update('chronological', e.target.checked)}/> Keep chronological order</label>
+      <label><input type="checkbox" checked={s.captions} onChange={e => update('captions', e.target.checked)}/> Show captions</label>
+      <label><input type="checkbox" checked={s.motion} onChange={e => update('motion', e.target.checked)}/> Gentle photo motion</label></div>
+    <details className="advanced"><summary>AI models and cost estimates</summary>
+      <p className="muted">Prices are per million tokens. Review current provider pricing when changing models. Video analysis uses image samples.</p>
+      <div className="settings-grid">
+        <Field label="Analysis model"><input value={s.visionModel} onChange={e => update('visionModel', e.target.value)}/></Field>
+        <Field label="Story model"><input value={s.plannerModel} onChange={e => update('plannerModel', e.target.value)}/></Field>
+        <Field label="Analysis input price"><input type="number" min="0" step="0.01" value={s.visionInputPrice} onChange={e => update('visionInputPrice', +e.target.value)}/></Field>
+        <Field label="Analysis output price"><input type="number" min="0" step="0.01" value={s.visionOutputPrice} onChange={e => update('visionOutputPrice', +e.target.value)}/></Field>
+        <Field label="Story input price"><input type="number" min="0" step="0.1" value={s.plannerInputPrice} onChange={e => update('plannerInputPrice', +e.target.value)}/></Field>
+        <Field label="Story output price"><input type="number" min="0" step="0.1" value={s.plannerOutputPrice} onChange={e => update('plannerOutputPrice', +e.target.value)}/></Field>
+        <Field label="Initial samples per video" hint="Promising longer videos can receive a closer pass."><input type="number" min="2" max="12" value={s.samples} onChange={e => update('samples', +e.target.value)}/></Field>
+      </div>
+      <a href="https://developers.openai.com/api/docs/pricing" target="_blank" rel="noreferrer">OpenAI pricing</a>
+    </details>
+    <details className="advanced"><summary>Local workspace</summary>
+      <p>{storageLabel || 'Project data is stored on this device.'} Download a project backup to keep important edits.
+        Clearing this workspace removes saved project data, cached analyses, and uploaded music. Original media files are untouched.</p>
+      <button className="button secondary danger" onClick={clearWorkspace}>Clear local workspace</button>
+    </details>
+    <footer><button className="button secondary" onClick={close}>Cancel</button><button className="button primary" onClick={() => save(s)}>Apply settings</button></footer>
+  </Modal>;
+}
+export function AssetDialog({ asset, linked, save, refine, close, disabled = false }: {
+  asset: Asset; linked: boolean; save: (asset: Asset) => void; refine: () => void; close: () => void; disabled?: boolean;
+}) {
+  const [date, setDate] = useState(asset.captureDate ? new Date(new Date(asset.captureDate).getTime() - new Date(asset.captureDate).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '');
+  const [initialDate] = useState(date);
+  return <Modal title="A closer look" close={close}>
+    <img className="inspector-image" src={asset.thumbnail} alt={asset.analysis?.summary || asset.name}/>
+    <p className="filename">{asset.name}</p>
+    <div className="pill-row"><span className="pill">{asset.width} × {asset.height}</span><span className="pill">{asset.kind}</span><span className="pill">{linked ? 'Linked on this device' : 'Relink source file'}</span></div>
+    {asset.issue && <p className="notice">{asset.issue}</p>}
+    <Field label="Capture date and time" hint={'Date source: ' + asset.dateSource + '. File/container dates may be approximate.'}>
+      <input type="datetime-local" value={date} disabled={disabled} onChange={e => setDate(e.target.value)}/>
+    </Field>
+    <div className="check-row">
+      <label><input type="checkbox" checked={asset.included} disabled={disabled || asset.status !== 'ready'} onChange={e => save({ ...asset, included: e.target.checked })}/> Include in the film</label>
+      <label><input type="checkbox" checked={asset.mustUse} disabled={disabled} onChange={e => save({ ...asset, mustUse: e.target.checked, included: e.target.checked || asset.included })}/> Must-use moment</label>
+    </div>
+    {asset.analysis ? <><h3>What VideoBot noticed</h3><p>{asset.analysis.summary}</p>
+      <div className="pill-row">{asset.analysis.tags.map(tag => <span className="pill" key={tag}>{tag}</span>)}</div>
+      {asset.analysis.highlights.map((h, i) => <p className="highlight-line" key={i}>{asset.kind === 'video' && <strong>{h.start.toFixed(1)}–{h.end.toFixed(1)}s · </strong>}{h.description}</p>)}
+    </> : <p className="muted">AI analysis will find themes and useful moments in this media.</p>}
+    <footer>{asset.kind === 'video' && <button className="button secondary" disabled={!linked || disabled} onClick={refine}>Inspect highlights</button>}
+      <button className="button primary" onClick={() => {
+        if (date !== initialDate && !disabled) save({ ...asset, captureDate: date ? new Date(date).toISOString() : null, dateSource: 'manual' });
+        close();
+      }}>Done</button></footer>
+  </Modal>;
+}
+export function ShotInspector({ shot, asset, save, remove, unlock, disabled = false }: {
+  shot: Shot; asset: Asset; save: (s: Shot) => void; remove: () => void; unlock: () => void; disabled?: boolean;
+}) {
+  const [s, set] = useState(shot);
+  useEffect(() => set(shot), [shot]);
+  return <fieldset className="shot-inspector" disabled={disabled}>
+    <div className="section-heading"><div><span className="eyebrow">Selected moment</span><h3>{asset.analysis?.tags[0] || asset.name}</h3></div>
+      <button className={'button small ' + (shot.locked ? 'primary' : 'secondary')} onClick={unlock}><Lock size={14}/>{shot.locked ? 'Unlock' : 'Lock shot'}</button></div>
+    <div className="settings-grid">
+      <Field label="Caption"><input disabled={shot.locked} maxLength={240} value={s.caption} onChange={e => set({ ...s, caption: e.target.value })}/></Field>
+      {asset.kind === 'video' ? <><Field label="Source start (seconds)"><input disabled={shot.locked} type="number" min="0" max={asset.duration} step="0.1" value={s.sourceIn} onChange={e => set({ ...s, sourceIn: +e.target.value })}/></Field>
+        <Field label="Source end (seconds)"><input disabled={shot.locked} type="number" min="0" max={asset.duration} step="0.1" value={s.sourceOut} onChange={e => set({ ...s, sourceOut: +e.target.value })}/></Field></>
+        : <Field label="Hold for (seconds)"><input disabled={shot.locked} type="number" min="0.1" max="300" step="0.1" value={s.duration} onChange={e => set({ ...s, duration: +e.target.value })}/></Field>}
+      <Field label="Image fit"><select disabled={shot.locked} value={s.fit} onChange={e => set({ ...s, fit: e.target.value as Shot['fit'] })}><option value="blur">Soft background</option><option value="contain">Dark bars</option><option value="cover">Crop to fill</option></select></Field>
+      <Field label="Original sound"><input disabled={shot.locked || !asset.hasAudio} type="range" min="0" max="1" step="0.01" value={s.volume} onChange={e => set({ ...s, volume: +e.target.value })}/></Field>
+      {asset.kind === 'photo' && <label className="check-label"><input disabled={shot.locked} type="checkbox" checked={s.motion} onChange={e => set({ ...s, motion: e.target.checked })}/> Gentle motion</label>}
+    </div>
+    <div className="action-row"><button className="button secondary danger" disabled={shot.locked} onClick={remove}><Trash2 size={15}/>Remove shot</button>
+      <button className="button primary" disabled={shot.locked} onClick={() => save(s)}>Apply shot changes</button></div>
+  </fieldset>;
+}
