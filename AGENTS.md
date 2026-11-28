@@ -33,6 +33,10 @@ actual user workflow.
   bounded and clear them with the workspace. A Quick analysis never satisfies a
   Thorough request; legacy results count as Thorough. Preserve budget reservations
   across concurrent requests and do not bill requests cancelled before transmission.
+- Preview: the film clock owns timeline progress. Never assign it from native
+  video.currentTime. Handle EOF before calling play(), use exact adjacent cut
+  starts and rounding-safe shot lookup, and defer seeks until metadata is ready.
+  Regressions must cover consecutive clips and mixed media, not only one clip.
 - Export probes worker support before opening output. Never automatically repeat
   a failed render after writing starts; preserve native file transactions on cancel.
   Keep original source audio continuous across chunk boundaries.

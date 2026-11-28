@@ -31,7 +31,7 @@ The app has no server runtime. The local .env key is used only by optional devel
 
 Local capture checks and AI requests overlap, with a small device-dependent decode/feature-worker pool. **AI models and cost estimates → Concurrent AI requests** defaults to Automatic (two or four); it reduces concurrency after rate limits. A manual limit of one to six is available. Completed results and cost accounting are retained on cancellation/failure.
 
-Preview keeps the next shot ready, uses the video source clock during playback, and stops repainting an unchanged paused image. Bounded memory caches reuse decoded photos, analysis-sized photo images, sampled video frames and music. **No proxy videos are generated**; preview and export use originals. Clearing the local workspace also clears these transient caches.
+Preview keeps the next shot ready, uses one film-level playback clock with rounding-safe cuts and pauses while a source buffers, and stops repainting an unchanged paused image. Bounded memory caches reuse decoded photos, analysis-sized photo images, sampled video frames and music. **No proxy videos are generated**; preview and export use originals. Clearing the local workspace also clears these transient caches.
 
 Export uses an OffscreenCanvas worker when supported, with a main-thread fallback before rendering starts. Persistent source-audio readers and one-frame/one-audio-chunk lookahead reduce repeated setup and overlap work while respecting encoder backpressure. Worker rendering improves responsiveness; it is not a promise of faster encoding on every device. Original sound, trims, orientation, captions and direct-to-file export share the same engine.
 

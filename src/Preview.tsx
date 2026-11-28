@@ -4,6 +4,7 @@ import { dimensions, formatTime, totalDuration, type Project, type Track } from 
 import { paintFrame } from './composition';
 import { trackBlob } from './audio';
 import { loadPhoto } from './media';
+import { advancePreview, previewShotIndex } from './preview-clock';
 
 export function Preview({ project, files, track, seek }: {
   project: Project; files: Map<string, File>; track?: Track; seek?: { time: number; serial: number };
@@ -16,18 +17,18 @@ export function Preview({ project, files, track, seek }: {
   const total = totalDuration(project.shots);
   useEffect(() => {
     let url = '', cancelled = false;
-    const audio = new Audio(); music.current = audio; audio.loop = true;
+    const audio = new Audio(); music.current = audio; audio.loop = true; audio.preload = 'auto';
+    audio.onloadedmetadata = () => invalidate.current();
     if (track) trackBlob(track).then(blob => {
       if (cancelled) return;
       url = URL.createObjectURL(blob); audio.src = url;
-      if (state.current.playing) void audio.play().catch(() => {});
+      invalidate.current();
     }).catch(() => {});
     return () => { cancelled = true; audio.pause(); audio.removeAttribute('src'); if (url) URL.revokeObjectURL(url); };
   }, [track?.id]);
   useEffect(() => {
     state.current.playing = playing;
     if (!playing) music.current?.pause();
-    else if (music.current?.src) void music.current.play().catch(() => {});
     invalidate.current();
   }, [playing]);
   useEffect(() => { state.current.muted = muted; invalidate.current(); }, [muted]);
@@ -37,15 +38,26 @@ export function Preview({ project, files, track, seek }: {
     const ctx = canvas.current.getContext('2d', { alpha: false })!;
     const size = dimensions({ ...project.settings, resolution: Math.min(720, project.settings.resolution) });
     canvas.current.width = size.width; canvas.current.height = size.height;
-    let raf = 0, previous = performance.now(), lastUI = 0, lastAudioSeek = -Infinity, appliedSeek = -1, active = '', disposed = false, wasPlaying = false;
-    type Prepared = { video?: HTMLVideoElement; image?: ImageBitmap | HTMLImageElement; url?: string; playPending?: boolean; targetTime?: number };
+    let raf = 0, previous = performance.now(), lastUI = 0, lastAudioSeek = -Infinity, appliedSeek = -1, active = '', disposed = false, wasPlaying = false, pendingAudioPosition = true, audioPlayPending = false;
+    type Prepared = { video?: HTMLVideoElement; image?: ImageBitmap | HTMLImageElement; url?: string; playPending?: boolean; targetTime?: number; pendingSeek?: boolean; lastSeek?: number; waiting?: boolean };
     const prepared = new Map<string, Prepared>();
     const schedule = () => { if (!disposed && !raf) raf = requestAnimationFrame(draw); };
     invalidate.current = schedule;
     const close = (source: Prepared) => {
-      if (source.video) { source.video.pause(); source.video.removeAttribute('src'); source.video.load(); }
+      if (source.video) {
+        const video = source.video;
+        video.onloadedmetadata = video.onloadeddata = video.onseeked = video.onended = video.onwaiting = video.oncanplay = video.onplaying = null;
+        video.pause(); video.removeAttribute('src'); video.load();
+      }
       if (source.image instanceof ImageBitmap) source.image.close();
       if (source.url) URL.revokeObjectURL(source.url);
+    };
+    const position = (source: Prepared, now: number) => {
+      const video = source.video!;
+      if (!source.pendingSeek || video.readyState < 1 || video.seeking) return false;
+      source.pendingSeek = false;
+      if (Math.abs(video.currentTime - source.targetTime!) <= .025) return false;
+      source.lastSeek = now; video.currentTime = source.targetTime!; return true;
     };
     const prepare = (shot: Project['shots'][number]) => {
       let source = prepared.get(shot.id);
@@ -54,11 +66,15 @@ export function Preview({ project, files, track, seek }: {
       const asset = project.assets.find(a => a.id === shot.assetId)!, file = files.get(asset.id);
       if (asset.kind === 'video' && file) {
         const video = document.createElement('video'); source.video = video;
-        video.preload = 'auto'; video.playsInline = true;
-        source.targetTime = shot.sourceIn + asset.firstTimestamp;
+        video.preload = 'auto'; video.playsInline = true; video.muted = true;
+        source.targetTime = shot.sourceIn + asset.firstTimestamp; source.pendingSeek = true;
         source.url = URL.createObjectURL(file); video.src = source.url;
-        video.onloadedmetadata = () => { if (!disposed) video.currentTime = source!.targetTime!; };
-        video.onloadeddata = video.onseeked = video.onended = () => schedule();
+        const entry = source;
+        const valid = () => !disposed && prepared.get(shot.id) === entry;
+        video.onloadedmetadata = video.onseeked = () => { if (valid()) { position(entry, performance.now()); schedule(); } };
+        video.onloadeddata = video.onended = () => { if (valid()) schedule(); };
+        video.onwaiting = () => { if (valid()) { entry.waiting = true; schedule(); } };
+        video.oncanplay = video.onplaying = () => { if (valid()) { entry.waiting = false; schedule(); } };
       } else if (file) {
         const entry = source;
         void loadPhoto(file).then(bitmap => {
@@ -77,62 +93,82 @@ export function Preview({ project, files, track, seek }: {
       raf = 0;
       const s = state.current, delta = wasPlaying ? Math.min(.1, (now - previous) / 1000) : 0; previous = now; wasPlaying = s.playing;
       s.time = Math.max(0, Math.min(s.time, total));
-      const index = project.shots.findIndex(shot => s.time >= shot.timelineStart && s.time < shot.timelineStart + shot.duration);
-      const shot = project.shots[index < 0 ? project.shots.length - 1 : index];
+      const index = previewShotIndex(project.shots, s.time);
+      const shot = project.shots[index];
       const asset = shot && project.assets.find(a => a.id === shot.assetId);
       let ready = false;
       if (shot && asset) {
+        s.time = Math.max(shot.timelineStart, s.time);
         const source = prepare(shot), video = source.video;
         const switched = active !== shot.id, sought = appliedSeek !== s.seekSerial;
         if (switched) {
-          for (const [id, entry] of prepared) if (id !== shot.id) entry.video?.pause();
+          for (const [id, entry] of prepared) if (id !== shot.id && entry.video) { entry.video.pause(); entry.video.muted = true; }
           active = shot.id;
         }
         if (video) {
           if (switched || sought) {
             source.targetTime = shot.sourceIn + s.time - shot.timelineStart + asset.firstTimestamp;
-            if (Math.abs(video.currentTime - source.targetTime) > .025) video.currentTime = source.targetTime;
+            source.pendingSeek = true;
           }
-          ready = video.readyState >= 2 && !video.seeking;
+          const positioned = position(source, now);
+          ready = video.readyState >= 2 && !video.seeking && !source.pendingSeek && !positioned && !source.waiting;
+          video.muted = s.muted;
           video.volume = s.muted ? 0 : shot.volume * Math.min(1, project.settings.fade > 0 ? (total - s.time) / project.settings.fade : 1);
-          if (s.playing && ready && video.paused && !source.playPending) {
-            source.playPending = true;
-            void video.play().catch(() => {}).finally(() => { source.playPending = false; });
+          // Handle EOF before play(): play() on an ended element restarts its source at zero.
+          if (s.playing && video.ended && !source.pendingSeek && !video.seeking && !positioned) {
+            video.pause(); s.time = advancePreview(project.shots, index, s.time, 0, true);
+          } else {
+            if (s.playing && ready && video.paused && !source.playPending) {
+              source.playPending = true;
+              void video.play().catch(() => {}).finally(() => {
+                source.playPending = false;
+                if (disposed || active !== shot.id || !state.current.playing) { video.pause(); video.muted = true; }
+              });
+            }
+            if (!s.playing) video.pause();
+            // A single film clock owns the timeline, as in the original implementation.
+            // Buffering freezes that clock; clip timestamps never move it backwards.
+            if (s.playing && ready && !sought && !switched && !video.paused)
+              s.time = advancePreview(project.shots, index, s.time, delta);
+            const desired = shot.sourceIn + s.time - shot.timelineStart + asset.firstTimestamp;
+            if (s.playing && ready && !video.paused && Math.abs(video.currentTime - desired) > .35 && now - (source.lastSeek ?? -Infinity) > 1000) {
+              source.targetTime = desired; source.pendingSeek = true; position(source, now); ready = false;
+            }
           }
-          if (!s.playing) video.pause();
-          // The source clock drives video playback. Never interrupt a slow decoder with repeated drift seeks.
-          if (s.playing && ready && !sought && !switched && !video.paused)
-            s.time = Math.min(shot.timelineStart + shot.duration, Math.max(shot.timelineStart, shot.timelineStart + video.currentTime - asset.firstTimestamp - shot.sourceIn));
-          if (s.playing && video.ended) s.time = shot.timelineStart + shot.duration;
+          if (s.time >= (project.shots[index + 1]?.timelineStart ?? total)) video.pause();
           if (ready) paintFrame(ctx, video, video.videoWidth, video.videoHeight, shot, asset, s.time, project.settings, total);
         } else if (source.image) {
           const image = source.image;
           ready = image instanceof ImageBitmap || image.complete && image.naturalWidth > 0;
           if (ready) {
-            if (s.playing && !switched && !sought) s.time = Math.min(shot.timelineStart + shot.duration, s.time + delta);
+            if (s.playing && !switched && !sought) s.time = advancePreview(project.shots, index, s.time, delta);
             paintFrame(ctx, image, image instanceof ImageBitmap ? image.width : image.naturalWidth,
               image instanceof ImageBitmap ? image.height : image.naturalHeight, shot, asset, s.time, project.settings, total);
           }
         }
         appliedSeek = s.seekSerial;
         // Keep just the current and next source warm; never create an unbounded decoder pool.
-        const next = project.shots[(index < 0 ? project.shots.length - 1 : index) + 1];
+        const next = project.shots[index + 1];
         if (next) prepare(next);
         for (const [id, entry] of prepared) if (id !== shot.id && id !== next?.id) { close(entry); prepared.delete(id); }
+        if (sought) pendingAudioPosition = true;
         const audio = music.current;
         if (audio && Number.isFinite(audio.duration) && audio.duration > 0) {
           const cycle = Math.min(track?.musicalDuration || audio.duration, audio.duration);
           const desired = (s.time + project.musicOffset) % cycle;
-          if (!audio.seeking && (sought || Math.abs(audio.currentTime - desired) > .3 && now - lastAudioSeek > 1000)) {
-            audio.currentTime = desired; lastAudioSeek = now;
+          if (!audio.seeking && (pendingAudioPosition || Math.abs(audio.currentTime - desired) > .3 && now - lastAudioSeek > 1000)) {
+            audio.currentTime = desired; lastAudioSeek = now; pendingAudioPosition = false;
           }
           if (!s.playing || !ready) audio.pause();
-          else if (audio.paused) void audio.play().catch(() => {});
+          else if (audio.paused && !audioPlayPending) {
+            audioPlayPending = true;
+            void audio.play().catch(() => {}).finally(() => { audioPlayPending = false; if (disposed || !state.current.playing) audio.pause(); });
+          }
           const fade = project.settings.fade > 0 ? Math.min(1, (total - s.time) / Math.min(project.settings.fade, total / 2)) : 1;
           audio.volume = s.muted ? 0 : Math.max(0, project.settings.musicVolume * fade * (asset.hasAudio && shot.volume > 0 ? .58 : 1));
         }
       } else { ctx.fillStyle = '#122420'; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height); }
-      if (s.time >= total && total > 0) { s.time = total; s.playing = false; music.current?.pause(); setPlaying(false); }
+      if (s.time >= total && total > 0) { s.time = total; s.playing = false; music.current?.pause(); for (const entry of prepared.values()) entry.video?.pause(); setPlaying(false); }
       if (!s.playing || now - lastUI > 80) { setTime(s.time); lastUI = now; }
       if (s.playing) schedule();
     };
@@ -142,7 +178,7 @@ export function Preview({ project, files, track, seek }: {
   }, [project.shots, project.assets, project.settings, project.musicOffset, files, total, track?.id]);
   const toggle = () => {
     if (state.current.time >= total) { state.current.time = 0; state.current.seekSerial++; }
-    state.current.playing = !state.current.playing; setPlaying(state.current.playing);
+    state.current.playing = !state.current.playing; setTime(state.current.time); setPlaying(state.current.playing);
   };
   return <div className="preview-shell">
     <canvas ref={canvas} aria-label="Film preview" className={'preview-canvas ' + project.settings.aspect} />

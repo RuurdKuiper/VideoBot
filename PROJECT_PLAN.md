@@ -502,3 +502,12 @@ User approved all proposed optimizations except generating proxy video files. Or
 Implementation details: transient decoded-photo cache 96 MiB/six entries; analysis photo blobs 24 MiB/250 entries; sample batches 24 MiB/120 entries and individual video frames 24 MiB/500 entries; music buffers 128 MiB/two entries and blobs 96 MiB/three entries. Oversized cache entries are not retained. Preview retains at most current/next sources; export prepares one video frame and one audio chunk ahead. Detailed sample images are no longer retained in project metadata/autosaves. Browser feature probes and native file transactions remain part of export correctness.
 
 Validation: 70 unit tests and all 24 default Chrome browser tests passed (one extended benchmark skipped there and passed separately). Five-minute 1080p output is exactly 300.000 seconds; fixture frame/audio reference checks pass. No paid API calls or proxy media were used. Publication is recorded by the commit and Pages workflow.
+
+## 21. Preview transport regression after performance update
+
+- [x] Compare original preview (713c3f7) and source-clock rewrite (677f48b) with actual-media transition tests.
+- [x] Restore one film-level clock, handle native EOF before play, and use exact adjacent cut starts with rounding-safe shot lookup.
+- [x] Keep bounded preloading/caches and paused redraw savings, defer seeks until metadata is ready, and limit drift correction. Preserve worker export and analysis improvements.
+- [x] Verify multiple consecutive clips, full-source endings, mixed photos/videos, seeks, pause/resume/replay, soundtrack sync and media startup delays. Publish via Pages after checks.
+
+Evidence: original 713c3f7 passes three transport cases; 677f48b reproduces both reported regression classes. Fixed implementation passes 73 unit tests and all 29 default Chrome browser tests, including five multi-source transport scenarios; the unchanged export engine passes its reference pixel/audio checks. No paid API calls.
