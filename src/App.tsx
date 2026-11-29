@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { Clapperboard, FolderPlus, ScanEye, BookOpen, Music2, SlidersHorizontal, Download, Sparkles, ShieldCheck,
   KeyRound, Check, Upload, Image as ImageIcon, Film, X, Undo2, Save, MessageCircle, Plus, Lock, CheckCircle2,
   HardDrive, Settings2, LoaderCircle, Play, Pause, RefreshCw, AlertCircle, ChevronRight, FolderOpen, Trash2 } from 'lucide-react';
-import { TrackSchema, assetTime, captureSnapshot, defaults, dimensions, formatTime, money,
+import { EXAMPLE_BRIEF, TrackSchema, assetTime, captureSnapshot, defaults, dimensions, formatTime, money,
   newProject, revise, spent, stages, totalDuration, uid, undo, type Asset, type Project, type Settings, type Shot, type Stage, type Track } from './domain';
 import { analysisCache, technicalCache, clearLocalData, downloadBlob, exportProject, loadProject, readProject, saveProject, storageInfo } from './storage';
 import { assessAsset, fingerprint, inspectFile, isMedia, sampleAsset, checkAbort, clearMediaCaches } from './media';
@@ -40,6 +40,7 @@ export default function App() {
   const [settingsRefresh, setSettingsRefresh] = useState(false);
   const [job, setJob] = useState<Job | null>(null), controller = useRef<AbortController | null>(null);
   const [notice, setNotice] = useState(''), [saveStatus, setSaveStatus] = useState('Saved on this device');
+  const musicSuggestions = useRef(new Set<string>());
   const [musicQuery, setMusicQuery] = useState(''), [musicGenre, setMusicGenre] = useState(''), [musicMood, setMusicMood] = useState(''), [musicType, setMusicType] = useState('');
   const [filter, setFilter] = useState('all'), [selectedAsset, setSelectedAsset] = useState<string | null>(null);
   const [selectedShot, setSelectedShot] = useState<string | null>(null), [seek, setSeek] = useState({ time: 0, serial: 0 });
@@ -353,6 +354,16 @@ export default function App() {
       if (result.notices.length) notify(result.notices.join(' '));
     } catch (error) { notify((error as Error).message); }
   }
+  function chooseNextMusic() {
+    const p = current.current;
+    if (p.musicId) musicSuggestions.current.add(p.musicId);
+    const ranked = recommendTracks(allTracks(), p.story?.mood || 'uplifting', musicPreferences(p));
+    const chosen = ranked.find(t => t.id !== p.musicId && !musicSuggestions.current.has(t.id))
+      ?? ranked.find(t => t.id !== p.musicId);
+    if (!chosen) return;
+    if (musicSuggestions.current.has(chosen.id)) musicSuggestions.current.clear();
+    musicSuggestions.current.add(chosen.id); chooseMusic(chosen.id, 0, true);
+  }
   async function analyzeShotCrop(p: Project, shot: Shot, api: OpenAIClient, signal: AbortSignal): Promise<Shot> {
     const asset = p.assets.find(a => a.id === shot.assetId)!, file = fileRef.current.get(asset.id);
     if (!needsSmartCrop(asset, p.settings)) return { ...shot, ...suggestFraming(asset, { ...p.settings, fit: 'auto' }) };
@@ -425,8 +436,9 @@ export default function App() {
   const activeIndex = stages.indexOf(stage);
   const creativeBrief = <div className={'project-brief' + (project.assets.length ? ' loaded' : '')}>
     <div><span className="eyebrow">THE FEEL OF YOUR FILM</span><h3>What should we remember?</h3></div>
-    <textarea aria-label="Creative brief" rows={2} placeholder="A warm, adventurous film about our Namibia trip. More wildlife, fewer hotel shots…"
+    <textarea aria-label="Creative brief" rows={2} placeholder="Describe the mood, people, places and moments you want to remember…"
       value={project.brief} disabled={!!job} onChange={e => mutate(p => ({ ...p, brief: e.target.value }))}/>
+    {!project.brief && <button className="text-button" disabled={!!job} onClick={() => mutate(p => ({ ...p, brief: EXAMPLE_BRIEF }))}>Use an editable example</button>}
   </div>;
 
   return <div className="app-shell">
@@ -520,7 +532,7 @@ export default function App() {
         {stage === 'music' && <>
           <div className="page-heading"><div><span className="eyebrow">SOME MEMORIES HAVE A SOUNDTRACK</span><h1>Find your film’s rhythm.</h1><p>Set the mood. We’ll fit the moments to the music.</p></div><button className="button secondary" disabled={!!job} onClick={() => musicInput.current?.click()}><Upload size={17}/>Upload music</button></div>
           <div className="music-recommendation"><div><strong>{project.musicChosenByUser ? 'Your soundtrack choice' : 'Automatic soundtrack selection'}</strong><p>{project.musicReason || 'VideoBot can choose from this library using your story’s mood, style, tempo, and film length.'}</p></div>
-            <button className="button secondary" disabled={!!job || !tracks.length} onClick={() => { const chosen = recommendTracks(allTracks(), current.current.story?.mood || 'uplifting', musicPreferences(current.current))[0]; if (chosen) chooseMusic(chosen.id, 0, true); }}><Sparkles size={16}/>Choose for me</button></div>
+            <button className="button secondary" disabled={!!job || !tracks.length} onClick={chooseNextMusic}><Sparkles size={16}/>Choose for me</button></div>
           <div className="music-filters">
             <Field label="Find music"><input type="search" value={musicQuery} placeholder="Name, artist or tags…" onChange={e => setMusicQuery(e.target.value)}/></Field>
             <Field label="Music genre"><select value={musicGenre} onChange={e => setMusicGenre(e.target.value)}><option value="">All genres</option>{musicTagOptions(tracks, 'genres').map(tag => <option key={tag}>{tag}</option>)}</select></Field>
@@ -533,10 +545,10 @@ export default function App() {
             <div className="music-info"><div className="section-heading"><h3>{t.title}</h3>{t.id === project.musicId && <CheckCircle2 size={19}/>}</div>
               <p className="music-artist">{t.artist}</p>{t.description && <p className="music-description">{t.description}</p>}
               <dl className="music-tags"><div><dt>Genre</dt><dd>{t.genres?.join(' · ') || 'Not tagged'}</dd></div><div><dt>Vibe</dt><dd>{t.moods.join(' · ')}</dd></div><div><dt>Type</dt><dd>{t.types?.join(' · ') || 'Not tagged'}</dd></div></dl>
-              <div className="pill-row"><span className="pill">{t.bpm} BPM</span><span className="pill">{formatTime(t.duration)}</span><span className="pill">{t.license}</span></div>
+              <div className="pill-row"><span className="pill">{t.bpm} BPM</span><span className="pill">{formatTime(t.duration)}</span></div>
               <MusicPreview track={t}/>
               <button className={'button ' + (t.id === project.musicId ? 'secondary' : 'primary')} disabled={!!job} onClick={() => chooseMusic(t.id, 0)}>{t.id === project.musicId ? 'Selected soundtrack' : 'Use this track'}</button>
-              <details className="track-details"><summary>Track details</summary><p>{t.sourceTitle ? 'Original title: ' + t.sourceTitle : t.title}</p><p>Vocals: {t.vocalStatus && t.vocalStatus !== 'unknown' ? t.vocalStatus : 'not confirmed'}</p>{t.metadataSource && <p>{t.metadataSource}</p>}{t.sourceUrl && <a href={t.sourceUrl} target="_blank" rel="noreferrer">Creator/source listing</a>}</details>
+              <details className="track-details"><summary>Track details</summary>{t.licenseUrl && <p><a href={import.meta.env.BASE_URL + t.licenseUrl}>Music permissions</a></p>}<p>{t.sourceTitle ? 'Original title: ' + t.sourceTitle : t.title}</p><p>Vocals: {t.vocalStatus && t.vocalStatus !== 'unknown' ? t.vocalStatus : 'not confirmed'}</p>{t.metadataSource && <p>{t.metadataSource}</p>}{t.sourceUrl && <a href={t.sourceUrl} target="_blank" rel="noreferrer">Creator/source listing</a>}</details>
             </div></article>)}</div>
           <button className="text-button" disabled={!!job} onClick={() => chooseMusic(null, 0)}>Use original sound only</button>
           {track && <div className="music-adjust"><div><span className="eyebrow">FINE-TUNE THE GROOVE</span><h3>{track.title}</h3><p className="muted">{track.uploaded ? 'Beat positions are estimates. Adjust the grid if it drifts.' : 'Original track with an annotated beat grid.'}</p></div>

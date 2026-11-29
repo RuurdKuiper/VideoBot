@@ -27,7 +27,9 @@ actual user workflow.
 - Create automatically and Update story & preview stop at the editable preview.
   Start encoding only after the user explicitly chooses Render my film.
 - Smart framing keeps the full frame when source/output orientations match; only
-  consider primary-subject crops/details when orientations differ. For that mismatch,
+  consider primary-subject crops/details when orientations differ. Intermediate
+  soft-background crops are valid; preserve cropFill, manual centers and locks
+  across settings, music, saves, previews and exports. For that mismatch,
   preserve full-image fit only for explicit essential action/subjects, not generic context.
   Cache crop evidence per selected shot; keep manual framing and locks. A single
   alternative replacement keeps the slot's duration and neighboring shots intact.

@@ -109,7 +109,7 @@ export function makeTimeline(project: Project, proposals: Proposal[], track?: Tr
     if (a.kind === 'photo' && (p.role || a.technical)) max = Math.max(p.duration, (p.role === 'payoff' ? 8 : p.role === 'detail' ? 4 : 6) * styleFactor(settings));
     if (previous) previousUsed.add(previous.id);
     const cropEvidence = previous?.framing && (options.preserveSelection || a.kind === 'photo' || (center >= previous.sourceIn && center <= previous.sourceOut)) ? previous.framing : undefined;
-    const framing = previous && previous.framingMode !== 'auto' ? { fit: previous.fit, focalX: previous.focalX, focalY: previous.focalY, cropZoom: previous.cropZoom,
+    const framing = previous && previous.framingMode !== 'auto' ? { fit: previous.fit, focalX: previous.focalX, focalY: previous.focalY, cropZoom: previous.cropZoom, cropFill: previous.cropFill,
       framingMode: previous.framingMode, framingReason: previous.framingReason }
       : suggestFraming(a, previous?.framingMode === 'auto' ? { ...settings, fit: 'auto' } : settings, cropEvidence);
     entries.push({ shot: { id: previous?.id ?? uid(), assetId: a.id, sourceIn: 0, sourceOut: 0, timelineStart: 0, duration: p.duration,

@@ -13,7 +13,7 @@ export function paintFrame(ctx: CanvasRenderingContext2D | OffscreenCanvasRender
     ctx.drawImage(image, (width - bw) / 2, (height - bh) / 2, bw, bh);
     ctx.restore(); ctx.fillStyle = '#0007'; ctx.fillRect(0, 0, width, height);
   }
-  const zoom = asset.kind === 'photo' && shot.motion ? (shot.fit === 'cover' ? 1 : .955) + local * .045 : 1;
+  const zoom = asset.kind === 'photo' && shot.motion ? (shot.fit === 'cover' ? 1 : .955 + (shot.fit === 'blur' ? .045 * (shot.cropFill ?? 0) : 0)) + local * .045 : 1;
   const placement = imagePlacement(width, height, imageWidth, imageHeight, shot, zoom);
   ctx.drawImage(image, placement.x, placement.y, placement.width, placement.height);
   if (settings.captions && shot.caption) {

@@ -260,3 +260,40 @@ filtered house/singing tracks, selected and played Velvet Evening (164.88 s),
 and exported a 4.030688-second H.264/AAC MP4 from the sample trip at 480p.
 No page errors or AI requests occurred. Artifacts: hosted-music-library.png and
 hosted-music.mp4 in the ignored artifacts/ directory.
+
+## Editable brief, continuous framing and music alternatives — 2026-11-29
+
+New projects contain an editable generic example brief; empty fields offer a
+button to insert it. No destination-specific placeholder remains. Music cards
+omit permission badges while retaining source/permission links. Choose for me
+excludes the current track and works through ranked untried suggestions within
+the tab session before cycling. Automatic soundtrack selection is still local;
+manual selections retain their existing authority.
+
+Soft-background foreground placement interpolates between contain and cover
+using cropFill (0–1). The shot inspector exposes crop amount and focus controls;
+manual edits, locks, project parsing and music/settings retiming retain it.
+Smart framing accepts intermediate AI crop amounts and fits essential subject
+boxes as tightly as possible. Matching orientations continue to keep the full
+source. AI structured output requires cropFill; cropAspect is stamped locally,
+preventing an amount chosen for one output shape from being blindly reused for
+another. Existing cached analyses stay valid; Refine crop with AI requests the
+updated advice. Preview and both rendering paths share placement/painting code.
+
+82 unit tests pass; build and distribution/secret checks pass. The 33 default
+Chrome checks pass across the full run and targeted reruns after correcting
+new test fixtures (three-shot pacing, explicit capture dates and portable
+keyboard assertions); the long benchmark stays skipped. Added coverage verifies
+editable example retention/reset, four distinct successive song suggestions,
+removed badges, manual crop controls, project/music preservation and actual
+H.264/AAC export pixels at 0%, 50% and 100% crop. Artifacts:
+interface-partial-crop.png and partial-framing.mp4. No paid AI calls were made.
+
+Beat behavior was inspected, not changed: bundled tracks use precomputed
+spectral-onset tempo/phase estimates; uploads use local RMS-onset autocorrelation
+and phase search. Both generate a regular beat grid, not individual variable-tempo
+beat/downbeat tracking. Cuts snap to nearby grid points when source bounds,
+protected events and neighboring locks permit. Song selection immediately
+retimes the current selection; Apply updated settings retimes it again, whereas
+Update story & preview can rewrite footage choices. Existing downloads need an
+explicit new render to reflect changes.

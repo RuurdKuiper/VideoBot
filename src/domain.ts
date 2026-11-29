@@ -66,10 +66,13 @@ export const FramingSchema = z.object({
   reason: z.string().max(400),
   focusX: z.number().min(0).max(1).optional(), focusY: z.number().min(0).max(1).optional(),
   preserveReason: PreserveReasonSchema.optional(),
+  cropFill: z.number().min(0).max(1).optional(),
+  cropAspect: z.enum(['landscape', 'portrait', 'square']).optional(),
 });
 export type Framing = z.infer<typeof FramingSchema>;
-export const FramingResponseSchema = FramingSchema.extend({
+export const FramingResponseSchema = FramingSchema.omit({ cropAspect: true }).extend({
   focusX: z.number().min(0).max(1), focusY: z.number().min(0).max(1), preserveReason: PreserveReasonSchema,
+  cropFill: z.number().min(0).max(1),
 });
 export const AnalysisSchema = z.object({
   summary: z.string().max(1500), tags: z.array(z.string().max(80)).max(15),
@@ -127,7 +130,7 @@ export const ShotSchema = z.object({
   fit: z.enum(['contain', 'cover', 'blur']), motion: z.boolean(), volume: z.number().min(0).max(1),
   ...EditorialFields,
   focalX: z.number().min(0).max(1).optional(), focalY: z.number().min(0).max(1).optional(),
-  cropZoom: z.number().min(1).max(3).optional(),
+  cropZoom: z.number().min(1).max(3).optional(), cropFill: z.number().min(0).max(1).optional(),
   framingMode: z.enum(['auto', 'manual']).optional(), framingReason: z.string().max(600).optional(),
   framing: FramingSchema.optional(),
 });
@@ -170,10 +173,11 @@ export const ProjectSchema = z.object({
   musicReason: z.string().max(1000).default(''),
 });
 export type Project = z.infer<typeof ProjectSchema>;
+export const EXAMPLE_BRIEF = 'A warm, adventurous film about our trip. Show the places we explored, the people we shared it with, and the little moments worth remembering.';
 export function newProject(): Project {
   const now = new Date().toISOString();
   return { version: VERSION, id: uid(), name: 'My next adventure', revision: 0, created: now, updated: now,
-    brief: '', settings: { ...defaults }, assets: [], shots: [], story: null,
+    brief: EXAMPLE_BRIEF, settings: { ...defaults }, assets: [], shots: [], story: null,
     musicId: 'travel-around', musicOffset: 0, musicChosenByUser: false, musicReason: '', customTracks: [], usage: [], chat: [], history: [] };
 }
 export const totalDuration = (shots: Shot[]) => shots.reduce((n, s) => Math.max(n, s.timelineStart + s.duration), 0);

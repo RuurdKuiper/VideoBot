@@ -190,3 +190,33 @@ describe('music choice', () => {
     expect(tracks.some(t => t.id === selectSoundtrack(p, story, tracks).musicId)).toBe(true);
   });
 });
+
+describe('continuous soft-background framing', () => {
+  it('interpolates from full source to full output and preserves legacy defaults', () => {
+    const placements = [0, .5, 1].map(cropFill => imagePlacement(1080, 1920, 1920, 1080, { fit: 'blur', cropFill }));
+    expect(placements[0].width).toBe(1080);
+    expect(placements[1].width).toBeGreaterThan(placements[0].width);
+    expect(placements[1].height).toBeLessThan(1920);
+    expect(placements[2].height).toBe(1920);
+    expect(imagePlacement(1080, 1920, 1920, 1080, { fit: 'blur' })).toEqual(placements[0]);
+  });
+  it('uses intermediate AI crop evidence and tightens essential compositions only as far as they fit', () => {
+    const a = asset('wide', 'photo'), settings = { ...newProject().settings, aspect: 'portrait' as const };
+    const evidence = { mode: 'subject' as const, x: .2, y: .2, width: .6, height: .6, focusX: .5, focusY: .5,
+      cropFill: .45, confidence: .95, consistency: 'consistent' as const, reason: 'Keep the group while reducing spare space.' };
+    expect(suggestFraming(a, settings, evidence)).toMatchObject({ fit: 'blur', cropFill: .45 });
+    expect(suggestFraming(a, settings, { ...evidence, cropAspect: 'landscape' })).toMatchObject({ fit: 'cover' });
+    const essential = { ...evidence, cropFill: 1, mode: 'preserve' as const, preserveReason: 'essential_subjects' as const };
+    const crop = suggestFraming(a, settings, essential);
+    expect(crop.fit).toBe('blur'); expect(crop.cropFill).toBeGreaterThan(0); expect(crop.cropFill).toBeLessThan(1);
+    const placement = imagePlacement(1080, 1920, a.width, a.height, crop);
+    expect(placement.x + placement.width * essential.x).toBeGreaterThanOrEqual(0);
+    expect(placement.x + placement.width * (essential.x + essential.width)).toBeLessThanOrEqual(1080);
+    expect(suggestFraming(a, { ...settings, aspect: 'landscape' }, evidence)).toMatchObject({ fit: 'contain', cropFill: 0 });
+  });
+  it('retains manual partial crops through song changes and project round trips', () => {
+    const p = protectedDraft(); p.shots[0] = { ...p.shots[0], fit: 'blur', cropFill: .57, focalX: .7, framingMode: 'manual' };
+    const reopened = ProjectSchema.parse(JSON.parse(JSON.stringify(p)));
+    expect(retimeExistingEdit(reopened, track('new song')).shots[0]).toMatchObject({ fit: 'blur', cropFill: .57, focalX: .7, framingMode: 'manual' });
+  });
+});

@@ -41,3 +41,24 @@ test('expanded music browsing, decoding and explicit selection', async ({ page }
   expect(decoded.every(t => t.delta < .2)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test('generic example is editable and repeated recommendations offer different songs', async ({ page }) => {
+  await page.goto('/');
+  const brief = page.getByLabel('Creative brief', { exact: true });
+  await expect(brief).toHaveValue(/A warm, adventurous film about our trip/);
+  await brief.press('End'); await brief.press('ControlOrMeta+End'); await brief.pressSequentially(' Focus on our family.');
+  await expect(brief).toHaveValue(/our trip/);
+  await expect(brief).toHaveValue(/Focus on our family/);
+  await brief.fill(''); await page.getByRole('button', { name: 'Use an editable example' }).click();
+  await expect(brief).toHaveValue(/our trip/);
+  await page.getByRole('button', { name: 'Try a sample trip' }).click();
+  await expect(page.getByRole('heading', { name: 'A film that feels like you.' })).toBeVisible();
+  await page.getByRole('button', { name: 'Music Find your rhythm' }).click();
+  await expect(page.getByText('Owner-cleared', { exact: true })).toHaveCount(0);
+  const selected = new Set([await page.locator('.music-card.selected h3').textContent()]);
+  for (let i = 0; i < 4; i++) {
+    await page.getByRole('button', { name: 'Choose for me', exact: true }).click();
+    const title = await page.locator('.music-card.selected h3').textContent();
+    expect(selected.has(title)).toBe(false); selected.add(title);
+  }
+});

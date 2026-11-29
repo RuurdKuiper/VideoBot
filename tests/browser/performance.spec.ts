@@ -24,7 +24,7 @@ test('quick and thorough analyses overlap local work, obey request limits and ke
     const context = JSON.parse(route.request().postDataJSON().input[0].content[0].text), w = context.candidates[0];
     const result = { summary: 'A controlled scene', tags: [], mood: 'calm', quality: .8,
       highlights: [{ start: w.start, end: w.end, score: .9, description: 'A clear moment' }],
-      framing: { mode: 'subject', x: .2, y: .2, width: .4, height: .4, focusX: .4, focusY: .4, preserveReason: 'none',
+      framing: { mode: 'subject', x: .2, y: .2, width: .4, height: .4, focusX: .4, focusY: .4, cropFill: 1, preserveReason: 'none',
         confidence: .8, consistency: 'unknown', reason: 'The main subject' } };
     await new Promise(r => setTimeout(r, 800)); active--;
     await route.fulfill({ json: { status: 'completed', usage: { input_tokens: 10, output_tokens: 10 },

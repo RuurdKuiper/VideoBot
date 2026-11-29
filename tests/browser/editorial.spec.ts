@@ -71,7 +71,7 @@ test('smart portrait framing crops a localized ship and preserves wide scenery i
   p.assets.forEach((a: any) => { a.analysis = { key: 'fixture', model: 'controlled-fixture', summary: a.name, tags: [], mood: 'calm', quality: .95,
     highlights: [], framing: { mode: a.name === 'ship.svg' ? 'subject' : 'preserve', x: a.name === 'ship.svg' ? .68 : 0,
       y: a.name === 'ship.svg' ? .43 : 0, width: a.name === 'ship.svg' ? .12 : 1, height: a.name === 'ship.svg' ? .15 : 1,
-      focusX: a.name === 'ship.svg' ? .74 : .5, focusY: .5, preserveReason: a.name === 'ship.svg' ? 'none' : 'essential_subjects',
+      focusX: a.name === 'ship.svg' ? .74 : .5, focusY: .5, cropFill: 1, preserveReason: a.name === 'ship.svg' ? 'none' : 'essential_subjects',
       confidence: .95, consistency: 'consistent', reason: a.name === 'ship.svg' ? 'A small ship surrounded by open water.' : 'Both edge landmarks are indispensable to the comparison.' } }; });
   await page.getByLabel('Open saved project').setInputFiles({ name: 'framing.videobot.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(p)) });
   await expect(page.getByText('Project opened. Select your original files to relink them.')).toBeVisible();
@@ -124,7 +124,7 @@ test('parallel media analysis handles every asset and a repeat uses the cache', 
     const w = context.candidates[0];
     const result = { summary: 'A controlled travel test scene', tags: ['landscape'], mood: 'calm', quality: .8,
       highlights: [{ start: context.type === 'photo' ? 0 : w.start, end: context.type === 'photo' ? 0 : w.end, description: 'A readable moment', score: .8 }],
-      framing: { mode: 'subject', x: 0, y: 0, width: 1, height: 1, focusX: .5, focusY: .5, preserveReason: 'none', confidence: .9, consistency: 'unknown', reason: 'Center the main landscape feature.' } };
+      framing: { mode: 'subject', x: 0, y: 0, width: 1, height: 1, focusX: .5, focusY: .5, cropFill: 1, preserveReason: 'none', confidence: .9, consistency: 'unknown', reason: 'Center the main landscape feature.' } };
     await route.fulfill({ json: { status: 'completed', usage: { input_tokens: 100, output_tokens: 100 },
       output: [{ content: [{ type: 'output_text', text: JSON.stringify(result) }] }] } });
   });
@@ -167,7 +167,7 @@ test('automatic creation and story refresh prepare a complete edit without encod
     const w = context.candidates?.[0];
     const result = !context.media && !context.candidates ? {
       mode: 'subject', x: .3, y: .2, width: .3, height: .4, focusX: .45, focusY: .4,
-      preserveReason: 'none', confidence: .9, consistency: 'unknown', reason: 'Frame the main subject instead of the whole background.',
+      cropFill: 1, preserveReason: 'none', confidence: .9, consistency: 'unknown', reason: 'Frame the main subject instead of the whole background.',
     } : context.media ? {
       title: 'A trip ready for review', summary: 'A chronological edit with a calm soundtrack.', mood: 'calm',
       chapters: [{ title: 'The journey', summary: 'A few memorable scenes.', assetIds: context.media.map((a: any) => a.id) }],
@@ -179,7 +179,7 @@ test('automatic creation and story refresh prepare a complete edit without encod
       soundtrack: { trackId: 'acoustic', reason: 'A calm acoustic track for the quiet landscape scenes.' },
     } : { summary: 'A travel scene', tags: ['landscape'], mood: 'calm', quality: .9,
       highlights: [{ start: context.type === 'photo' ? 0 : w.start, end: context.type === 'photo' ? 0 : w.end, description: 'A readable scene.', score: .9 }],
-      framing: { mode: 'subject', x: 0, y: 0, width: 1, height: 1, focusX: .5, focusY: .5, preserveReason: 'none', confidence: .9, consistency: 'unknown', reason: 'Center the main landscape feature.' } };
+      framing: { mode: 'subject', x: 0, y: 0, width: 1, height: 1, focusX: .5, focusY: .5, cropFill: 1, preserveReason: 'none', confidence: .9, consistency: 'unknown', reason: 'Center the main landscape feature.' } };
     await route.fulfill({ json: { status: 'completed', usage: { input_tokens: 100, output_tokens: 100 },
       output: [{ content: [{ type: 'output_text', text: JSON.stringify(result) }] }] } });
   });
@@ -247,7 +247,7 @@ test('auto choose alternative replaces one shot, supports AI or local selection,
     calls++; const context = JSON.parse(route.request().postDataJSON().input[0].content[0].text);
     await route.fulfill({ json: { status: 'completed', usage: { input_tokens: 100, output_tokens: 100 }, output: [{ content: [{ type: 'output_text',
       text: JSON.stringify(context.candidates ? { candidateId: context.candidates[0].id, reason: 'An alternative view with the same story purpose.', caption: 'Another memory' }
-        : { mode: 'subject', x: .3, y: .2, width: .4, height: .4, focusX: .5, focusY: .4, preserveReason: 'none',
+        : { mode: 'subject', x: .3, y: .2, width: .4, height: .4, focusX: .5, focusY: .4, cropFill: 1, preserveReason: 'none',
           confidence: .9, consistency: 'unknown', reason: 'Compose around the main subject.' }) }] }] } });
   });
   await page.goto('/'); await page.getByRole('button', { name: 'Try a sample trip' }).click();
@@ -286,7 +286,7 @@ test('AI crop refinement anchors a subject detail and persists through format ch
   await page.route('https://api.openai.com/v1/responses', async route => {
     calls++;
     await route.fulfill({ json: { status: 'completed', usage: { input_tokens: 100, output_tokens: 100 }, output: [{ content: [{ type: 'output_text',
-      text: JSON.stringify({ mode: 'subject', x: .4, y: .06, width: .3, height: .85, focusX: .55, focusY: .2, preserveReason: 'none',
+      text: JSON.stringify({ mode: 'subject', x: .4, y: .06, width: .3, height: .85, focusX: .55, focusY: .2, cropFill: 1, preserveReason: 'none',
         confidence: .95, consistency: 'unknown', reason: 'An intentional head-and-neck detail; the background context is secondary.' }) }] }] } });
   });
   await page.goto('/');
@@ -317,4 +317,48 @@ test('AI crop refinement anchors a subject detail and persists through format ch
   await expect(page.getByText('Project opened. Select your original files to relink them.')).toBeVisible();
   expect((await snapshot(page, 'crop-refined-reopened')).shots[0].focalY).toBe(.2);
   expect(calls).toBe(1);
+});
+
+test('Smart framing exports whole, intermediate and filled compositions, with editable soft crops', async ({ page }) => {
+  test.setTimeout(45000);
+  const sources = [0, .5, 1].map((fill, i) => ({ name: 'crop-' + i + '.svg', mimeType: 'image/svg+xml',
+    buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><!--' + fill + '--><rect width="1920" height="1080" fill="#dc2814"/></svg>') }));
+  await page.goto('/'); await page.getByLabel('Import photos and videos').setInputFiles(sources);
+  await expect(page.locator('.media-card')).toHaveCount(3);
+  const project = await snapshot(page, 'partial-import');
+  project.settings = { ...project.settings, duration: 6, averageShot: 2, resolution: 480, aspect: 'portrait', motion: false, captions: false, fade: 0, qualityPreference: 'inclusive' };
+  project.musicId = null; project.musicChosenByUser = true;
+  project.assets.forEach((a: any, i: number) => { a.captureDate = new Date(Date.UTC(2026, 0, i + 1)).toISOString(); a.dateSource = 'capture'; a.analysis = { key: 'fixture', model: 'fixture', summary: a.name, tags: [], mood: 'calm', quality: .95, highlights: [],
+    framing: { mode: 'subject', x: .3, y: .3, width: .4, height: .4, focusX: .5, focusY: .5, cropFill: i / 2, preserveReason: 'none', confidence: .95, consistency: 'consistent', reason: 'Controlled crop amount.' } }; });
+  await page.getByLabel('Open saved project').setInputFiles({ name: 'partial.videobot.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(project)) });
+  await expect(page.getByText('Project opened. Select your original files to relink them.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add media', exact: true })).toBeEnabled();
+  await page.getByLabel('Import photos and videos').setInputFiles(sources);
+  await expect(page.locator('.relink-banner')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Quick local draft', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: 'Quick local draft', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'A film that feels like you.' })).toBeVisible({ timeout: 10000 });
+  await expect(page.getByRole('button', { name: 'Edit shot 3', exact: true })).toBeVisible();
+  const draft = await snapshot(page, 'partial-draft');
+  expect(draft.shots.map((s: any) => s.cropFill)).toEqual([0, .5, 1]);
+  await page.getByRole('button', { name: 'Edit shot 2', exact: true }).click();
+  await expect(page.getByLabel('Image fit', { exact: true })).toHaveValue('auto');
+  const slider = page.getByLabel('Crop amount', { exact: true });
+  await expect(slider).toHaveValue('0.5');
+  await slider.press('End'); await expect(slider).toHaveValue('1');
+  await slider.press('Home'); await expect(slider).toHaveValue('0');
+  for (let i = 0; i < 50; i++) await slider.press('ArrowRight');
+  await expect(slider).toHaveValue('0.5');
+  await page.getByRole('button', { name: 'Apply shot changes' }).click();
+  await page.screenshot({ path: 'artifacts/interface-partial-crop.png' });
+  await page.getByRole('button', { name: 'Finish film' }).click(); await page.getByRole('button', { name: 'Render my film' }).click();
+  await expect(page.getByRole('heading', { name: 'Worth watching again.' })).toBeVisible({ timeout: 60000 });
+  const pending = page.waitForEvent('download'); await page.getByRole('button', { name: 'Download your film' }).click();
+  const movie = path.resolve('artifacts/partial-framing.mp4'); await (await pending).saveAs(movie);
+  const pixel = (shot: any, y: number) => [...execFileSync('ffmpeg', ['-v', 'error', '-ss', String(shot.timelineStart + shot.duration / 2), '-i', movie,
+    '-vf', 'crop=2:2:240:' + y + ',scale=1:1', '-frames:v', '1', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'])][0];
+  expect(pixel(draft.shots[0], 220)).toBeLessThan(170);
+  expect(pixel(draft.shots[1], 220)).toBeGreaterThan(200);
+  expect(pixel(draft.shots[1], 60)).toBeLessThan(170);
+  expect(pixel(draft.shots[2], 60)).toBeGreaterThan(200);
 });

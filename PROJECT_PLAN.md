@@ -531,3 +531,12 @@ Validation: 74 unit tests and 30 browser checks pass (29 existing checks plus th
 Validation (2026-11-29): 79 unit tests; 30 existing Chrome checks plus the new music-library check pass (the optional five-minute benchmark remains skipped). The new check initially raced sample import; it now waits for the editable draft before browsing. All 19 files load browser audio metadata; filters, source/vocal details and explicit selection pass. SHA-256 comparisons verify all public copies against local sources, unique recordings, and unchanged timing/waveform data for the existing seven. Build and secret/distribution checks pass. No paid AI requests.
 
 Published source ddb11e2 via successful Pages run 46260520071. Hosted Chrome verified all 19 public files, filters, playback of a new soundtrack and a four-second H.264/AAC sample export with no page errors or AI calls. See TESTING.md.
+
+## 24. Brief, continuous framing and soundtrack alternatives
+
+- [x] Replace the destination-specific placeholder with a generic editable example and retain empty-field support.
+- [x] Add continuous soft-background crop amount with shared preview/export geometry, subject anchors, persistence/retiming and locks. Let AI return intermediate Smart crops; matching orientations still retain full frame.
+- [x] Remove music permission badges from cards while retaining credits/permission details. Repeated Choose for me clicks offer different ranked tracks before cycling.
+- [x] Verify UI, AI structured-output schema, rendered intermediate/full crop geometry and music retiming; document actual audio-derived grid and refresh behavior; publish.
+
+Validation: 82 unit tests, build and distribution/secret checks pass. All 33 default Chrome checks are covered by the full run plus corrected targeted reruns (five-minute benchmark skipped). The new fixture uses explicit capture dates and three-shot pacing; browser keyboard editing checks do not assume platform-specific End-key behavior. Real MP4 pixel checks distinguish 0%, 50% and 100% foreground crops; manual crop amount survives retiming/project parsing. AI response schemas require cropFill and store the requested output orientation locally so its amount is not reused for a different shape. Legacy framing remains readable. No paid API calls. Cached old crop advice can be refreshed through Refine crop with AI.
