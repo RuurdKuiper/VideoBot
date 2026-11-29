@@ -138,6 +138,10 @@ export const TrackSchema = z.object({
   firstBeatOffset: z.number(), beats: z.array(z.number()), sections: z.array(z.object({
     time: z.number(), label: z.string(), energy: z.number(),
   })), moods: z.array(z.string()), energy: z.number(), license: z.string(), licenseUrl: z.string(),
+  genres: z.array(z.string().max(60)).max(12).optional(), types: z.array(z.string().max(60)).max(12).optional(),
+  vocalStatus: z.enum(['unknown', 'instrumental', 'singing', 'vocal textures']).optional(),
+  description: z.string().max(400).optional(), metadataSource: z.string().max(400).optional(),
+  sourceUrl: z.string().url().optional(), sourceTitle: z.string().max(200).optional(),
   uploaded: z.boolean().optional(), waveform: z.array(z.number()).optional(), confidence: z.number().optional(),
 });
 export type Track = z.infer<typeof TrackSchema>;

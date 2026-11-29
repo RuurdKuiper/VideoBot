@@ -1,0 +1,470 @@
+[
+  {
+    "id": "travel-around",
+    "title": "Travel Around",
+    "sourceFile": "travel-around.mp3",
+    "originalFilename": "travel-around.mp3",
+    "artist": "VideoBot travel collection",
+    "genres": [
+      "background"
+    ],
+    "moods": [
+      "travel",
+      "uplifting",
+      "adventure",
+      "bright"
+    ],
+    "types": [],
+    "vocalStatus": "unknown",
+    "description": "A bright travel selection for everyday discoveries and scenic journeys.",
+    "metadataSource": "Editorial style/use labels based on supplied names; vocals unverified.",
+    "authorizedOn": "2026-11-28"
+  },
+  {
+    "id": "travel",
+    "title": "Travel",
+    "sourceFile": "travel.mp3",
+    "originalFilename": "travel.mp3",
+    "artist": "VideoBot travel collection",
+    "genres": [
+      "background"
+    ],
+    "moods": [
+      "travel",
+      "uplifting",
+      "scenic"
+    ],
+    "types": [],
+    "vocalStatus": "unknown",
+    "description": "An uplifting option for travel highlights and scenic sequences.",
+    "metadataSource": "Editorial style/use labels based on supplied names; vocals unverified.",
+    "authorizedOn": "2026-11-28"
+  },
+  {
+    "id": "holiday",
+    "title": "Holiday",
+    "sourceFile": "holiday.mp3",
+    "originalFilename": "holiday.mp3",
+    "artist": "VideoBot travel collection",
+    "genres": [
+      "background"
+    ],
+    "moods": [
+      "holiday",
+      "sunny",
+      "playful",
+      "warm"
+    ],
+    "types": [],
+    "vocalStatus": "unknown",
+    "description": "A warm, playful choice for sunny holiday memories.",
+    "metadataSource": "Editorial style/use labels based on supplied names; vocals unverified.",
+    "authorizedOn": "2026-11-28"
+  },
+  {
+    "id": "upbeat-funk",
+    "title": "Upbeat Funk",
+    "sourceFile": "upbeat-funk.mp3",
+    "originalFilename": "upbeat-funk.mp3",
+    "artist": "VideoBot travel collection",
+    "genres": [
+      "funk"
+    ],
+    "moods": [
+      "energetic",
+      "funk",
+      "playful",
+      "active"
+    ],
+    "types": [],
+    "vocalStatus": "unknown",
+    "description": "An energetic, playful funk option for active and lighthearted edits.",
+    "metadataSource": "Editorial style/use labels based on supplied names; vocals unverified.",
+    "authorizedOn": "2026-11-28"
+  },
+  {
+    "id": "acoustic",
+    "title": "Acoustic",
+    "sourceFile": "acoustic.mp3",
+    "originalFilename": "acoustic.mp3",
+    "artist": "VideoBot travel collection",
+    "genres": [
+      "acoustic"
+    ],
+    "moods": [
+      "acoustic",
+      "calm",
+      "nature",
+      "warm"
+    ],
+    "types": [
+      "acoustic"
+    ],
+    "vocalStatus": "unknown",
+    "description": "A warm acoustic choice for nature scenes and relaxed travel moments.",
+    "metadataSource": "Editorial style/use labels based on supplied names; vocals unverified.",
+    "authorizedOn": "2026-11-28"
+  },
+  {
+    "id": "emotional",
+    "title": "Emotional",
+    "sourceFile": "emotional.mp3",
+    "originalFilename": "emotional.mp3",
+    "artist": "VideoBot travel collection",
+    "genres": [
+      "cinematic"
+    ],
+    "moods": [
+      "emotional",
+      "reflective",
+      "nostalgic",
+      "calm"
+    ],
+    "types": [],
+    "vocalStatus": "unknown",
+    "description": "A reflective selection for meaningful moments and nostalgic endings.",
+    "metadataSource": "Editorial style/use labels based on supplied names; vocals unverified.",
+    "authorizedOn": "2026-11-28"
+  },
+  {
+    "id": "sunset",
+    "title": "Sunset",
+    "sourceFile": "sunset.mp3",
+    "originalFilename": "sunset.mp3",
+    "artist": "VideoBot travel collection",
+    "genres": [
+      "chillout"
+    ],
+    "moods": [
+      "sunset",
+      "calm",
+      "reflective",
+      "warm"
+    ],
+    "types": [],
+    "vocalStatus": "unknown",
+    "description": "A calm, warm option for sunsets and quieter closing sequences.",
+    "metadataSource": "Editorial style/use labels based on supplied names; vocals unverified.",
+    "authorizedOn": "2026-11-28"
+  },
+  {
+    "id": "cinematic-summit",
+    "title": "Cinematic Summit",
+    "sourceFile": "cinematic-summit.mp3",
+    "originalFilename": "apalonbeats-epic-epical-epic-cinematic-633810.mp3",
+    "artist": "APALONBeats",
+    "genres": [
+      "cinematic",
+      "orchestral"
+    ],
+    "moods": [
+      "epic",
+      "adventurous",
+      "dramatic",
+      "hopeful"
+    ],
+    "types": [
+      "orchestral"
+    ],
+    "vocalStatus": "unknown",
+    "description": "Dramatic strings and strong percussion for sweeping landscapes and adventurous reveals.",
+    "sourceUrl": "https://pixabay.com/music/orchestral-epic-epical-epic-cinematic-633810/",
+    "sourceTitle": "Epic - Epical Epic Cinematic",
+    "metadataSource": "Publisher listing and editorial use labels",
+    "authorizedOn": "2026-11-29"
+  },
+  {
+    "id": "coastal-motion",
+    "title": "Coastal Motion",
+    "sourceFile": "coastal-motion.mp3",
+    "originalFilename": "atlasaudio-travel-travel-music-576658.mp3",
+    "artist": "AtlasAudio",
+    "genres": [
+      "electronic",
+      "edm",
+      "pop"
+    ],
+    "moods": [
+      "travel",
+      "uplifting",
+      "bright",
+      "energetic"
+    ],
+    "types": [
+      "electronic",
+      "instrumental"
+    ],
+    "vocalStatus": "instrumental",
+    "description": "An upbeat electronic travel track for road trips, exploration and lively highlights.",
+    "sourceUrl": "https://pixabay.com/music/electronic-travel-travel-music-576658/",
+    "sourceTitle": "Travel - Travel Music",
+    "metadataSource": "Publisher listing and editorial use labels",
+    "authorizedOn": "2026-11-29"
+  },
+  {
+    "id": "rise-above",
+    "title": "Rise Above",
+    "sourceFile": "rise-above.mp3",
+    "originalFilename": "leberch-epic-uplifting-509714.mp3",
+    "artist": "leberch",
+    "genres": [
+      "orchestral",
+      "cinematic"
+    ],
+    "moods": [
+      "epic",
+      "uplifting",
+      "bright",
+      "hopeful"
+    ],
+    "types": [
+      "orchestral"
+    ],
+    "vocalStatus": "unknown",
+    "description": "A bright epic score for inspiring reveals and a strong emotional finish.",
+    "sourceUrl": "https://pixabay.com/music/orchestral-epic-uplifting-509714/",
+    "sourceTitle": "Epic Uplifting",
+    "metadataSource": "Publisher listing and editorial use labels",
+    "authorizedOn": "2026-11-29"
+  },
+  {
+    "id": "tropical-wanderlust",
+    "title": "Tropical Wanderlust",
+    "sourceFile": "tropical-wanderlust.mp3",
+    "originalFilename": "sigmamusicart-travel-travel-music-619318.mp3",
+    "artist": "SigmaMusicArt",
+    "genres": [
+      "house",
+      "tropical house",
+      "pop"
+    ],
+    "moods": [
+      "travel",
+      "happy",
+      "uplifting",
+      "sunny",
+      "energetic"
+    ],
+    "types": [
+      "electronic",
+      "vocal chops"
+    ],
+    "vocalStatus": "vocal textures",
+    "description": "Tropical house with synths and chopped vocal textures for sunny travel montages.",
+    "sourceUrl": "https://pixabay.com/music/pop-travel-travel-music-619318/",
+    "sourceTitle": "Travel - Travel Music",
+    "metadataSource": "Publisher listing and editorial use labels",
+    "authorizedOn": "2026-11-29"
+  },
+  {
+    "id": "velvet-evening",
+    "title": "Velvet Evening",
+    "sourceFile": "velvet-evening.mp3",
+    "originalFilename": "sub_clair-chill-rampb-639134.mp3",
+    "artist": "Sub_Clair",
+    "genres": [
+      "r&b",
+      "soul",
+      "electronic"
+    ],
+    "moods": [
+      "calm",
+      "relaxed",
+      "warm",
+      "romantic",
+      "dreamy"
+    ],
+    "types": [
+      "electronic",
+      "singing"
+    ],
+    "vocalStatus": "singing",
+    "description": "Laid-back R&B with electric piano and male singing for relaxed lifestyle scenes.",
+    "sourceUrl": "https://pixabay.com/music/rnb-chill-rampb-639134/",
+    "sourceTitle": "Chill R&B",
+    "metadataSource": "Publisher listing and editorial use labels",
+    "authorizedOn": "2026-11-29"
+  },
+  {
+    "id": "summer-drift",
+    "title": "Summer Drift",
+    "sourceFile": "summer-drift.mp3",
+    "originalFilename": "sub_clair-summer-614590.mp3",
+    "artist": "Sub_Clair",
+    "genres": [
+      "background"
+    ],
+    "moods": [
+      "summer",
+      "travel",
+      "sunny",
+      "warm",
+      "relaxed"
+    ],
+    "types": [],
+    "vocalStatus": "unknown",
+    "description": "A summer-themed selection for sunshine, holidays and relaxed travel memories.",
+    "sourceUrl": "https://pixabay.com/users/sub_clair-55456531/",
+    "sourceTitle": "Summer",
+    "metadataSource": "Supplied filename and creator attribution; detailed style and vocals unverified.",
+    "authorizedOn": "2026-11-29"
+  },
+  {
+    "id": "epic-expedition",
+    "title": "Epic Expedition",
+    "sourceFile": "epic-expedition.mp3",
+    "originalFilename": "the_mountain-adventure-epic-637113.mp3",
+    "artist": "The_Mountain",
+    "genres": [
+      "orchestral",
+      "cinematic"
+    ],
+    "moods": [
+      "epic",
+      "adventurous",
+      "dramatic",
+      "hopeful"
+    ],
+    "types": [
+      "orchestral"
+    ],
+    "vocalStatus": "unknown",
+    "description": "A heroic orchestral option with brass, strings and percussion for dramatic adventures.",
+    "sourceUrl": "https://pixabay.com/pl/music/przygoda-adventure-epic-637113/",
+    "sourceTitle": "Adventure Epic",
+    "metadataSource": "Publisher listing and editorial use labels",
+    "authorizedOn": "2026-11-29"
+  },
+  {
+    "id": "trailblazer",
+    "title": "Trailblazer",
+    "sourceFile": "trailblazer.mp3",
+    "originalFilename": "the_mountain-travel-adventure-635599.mp3",
+    "artist": "The_Mountain",
+    "genres": [
+      "orchestral",
+      "cinematic"
+    ],
+    "moods": [
+      "travel",
+      "adventurous",
+      "uplifting",
+      "epic"
+    ],
+    "types": [
+      "orchestral"
+    ],
+    "vocalStatus": "unknown",
+    "description": "An adventure-oriented travel selection for exploration and expansive scenery.",
+    "sourceUrl": "https://pixabay.com/music/search/travels/",
+    "sourceTitle": "Travel Adventure",
+    "metadataSource": "Publisher search listing (orchestral) and supplied title; vocals unverified.",
+    "authorizedOn": "2026-11-29"
+  },
+  {
+    "id": "across-the-horizon",
+    "title": "Across the Horizon",
+    "sourceFile": "across-the-horizon.mp3",
+    "originalFilename": "the_mountain-travel-epic-184144.mp3",
+    "artist": "The_Mountain",
+    "genres": [
+      "orchestral",
+      "cinematic"
+    ],
+    "moods": [
+      "travel",
+      "epic",
+      "adventurous",
+      "uplifting",
+      "hopeful"
+    ],
+    "types": [
+      "orchestral",
+      "instrumental"
+    ],
+    "vocalStatus": "instrumental",
+    "description": "An inspiring cinematic travel score with strings, brass and percussion for wide vistas.",
+    "sourceUrl": "https://pixabay.com/music/wedding-travel-epic-184144/",
+    "sourceTitle": "Travel Epic",
+    "metadataSource": "Publisher listing and editorial use labels",
+    "authorizedOn": "2026-11-29"
+  },
+  {
+    "id": "journey-begins",
+    "title": "Journey Begins",
+    "sourceFile": "journey-begins.mp3",
+    "originalFilename": "the_mountain-travel-promo-158075.mp3",
+    "artist": "The_Mountain",
+    "genres": [
+      "cinematic",
+      "epic classical"
+    ],
+    "moods": [
+      "travel",
+      "epic",
+      "bright",
+      "hopeful",
+      "energetic"
+    ],
+    "types": [
+      "orchestral"
+    ],
+    "vocalStatus": "unknown",
+    "description": "An energetic cinematic travel option for a memorable opening and purposeful movement.",
+    "sourceUrl": "https://pixabay.com/music/main-title-travel-promo-158075/",
+    "sourceTitle": "Travel Promo",
+    "metadataSource": "Publisher listing and editorial use labels",
+    "authorizedOn": "2026-11-29"
+  },
+  {
+    "id": "christmas-sparkle",
+    "title": "Christmas Sparkle",
+    "sourceFile": "christmas-sparkle.mp3",
+    "originalFilename": "tunetank-christmas-347469.mp3",
+    "artist": "Tunetank",
+    "genres": [
+      "christmas",
+      "orchestral"
+    ],
+    "moods": [
+      "christmas",
+      "festive",
+      "happy",
+      "uplifting",
+      "bright"
+    ],
+    "types": [
+      "instrumental",
+      "orchestral"
+    ],
+    "vocalStatus": "instrumental",
+    "description": "Festive bells, brass and strings for Christmas memories and seasonal celebrations.",
+    "sourceUrl": "https://pixabay.com/music/christmas-christmas-347469/",
+    "sourceTitle": "Christmas",
+    "metadataSource": "Publisher listing and editorial use labels",
+    "authorizedOn": "2026-11-29"
+  },
+  {
+    "id": "rock-the-road",
+    "title": "Rock the Road",
+    "sourceFile": "rock-the-road.mp3",
+    "originalFilename": "viacheslavstarostin-rock-rock-music-642001.mp3",
+    "artist": "ViacheslavStarostin",
+    "genres": [
+      "rock"
+    ],
+    "moods": [
+      "energetic",
+      "adventurous",
+      "active",
+      "bold"
+    ],
+    "types": [],
+    "vocalStatus": "unknown",
+    "description": "A long rock selection for energetic journeys and active highlights.",
+    "sourceUrl": "https://pixabay.com/users/viacheslavstarostin-50153119/",
+    "sourceTitle": "Rock - Rock Music",
+    "metadataSource": "Supplied filename and creator attribution; vocals unverified.",
+    "authorizedOn": "2026-11-29"
+  }
+]

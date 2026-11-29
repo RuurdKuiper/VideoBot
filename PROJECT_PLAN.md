@@ -382,14 +382,14 @@ Consulted during the initial planning pass on 2026-11-28. Model names, prices, b
 | 2026-11-28 | M1–M6 implementation and browser verification | Working app; real Namibia sample, music, chat, MP4, caching, and privacy checks |
 | 2026-11-28 | M7 published and verified | https://github.com/RuurdKuiper/VideoBot; https://ruurdkuiper.github.io/VideoBot/; hosted sample import/export and seven-track catalog verified |
 
-Current implementation: React/TypeScript/Vite app with real browser MP4 export, adaptive sampled analysis, chronological story/timeline, seven supplied tracks, user music uploads, local persistence, editor chat, locks, undo, and a complete six-stage interface.
+Current implementation: React/TypeScript/Vite app with real browser MP4 export, adaptive sampled analysis, chronological story/timeline, 19 supplied tracks, user music uploads, local persistence, editor chat, locks, undo, and a complete six-stage interface.
 
 Latest steering implemented:
 
 - A header Refresh film control distinguishes cached story/pipeline regeneration from local-only soundtrack retiming. Explicit music choices and locked moments are retained.
 - Duration/quality controls moved into the project header. The bottom settings/actions strip and decorative footer were removed; AI allowance moved above chat history.
 - The user clarified that the left-sidebar footer was the obstructing bar. It has also been removed; workspace cleanup and storage information now live inside the header's Project settings dialog.
-- Public standard music is the seven owner-supplied tracks, rather than the initially synthesized scores.
+- Public standard music is the 19 owner-supplied tracks, rather than the initially synthesized scores.
 - The new public RuurdKuiper/VideoBot repository is published at https://ruurdkuiper.github.io/VideoBot/.
 
 Evidence so far: 22 unit tests; Chrome end-to-end workflow, synthetic 500-item cap/deduplication, cancellation/refresh, AAC fallback without cross-origin isolation, direct-to-file writer; Edge sample workflow; small real Namibia test (three photos/two HEVC MOVs, uploaded music, AI story, chat revision, 1080p MP4). Actual API testing totals approximately US$0.01. A five-minute 1080p/30fps film from tiny generated demo assets exported in 38.2 seconds, about 20.7 MB. See TESTING.md and ignored artifacts/ for detailed evidence.
@@ -520,3 +520,12 @@ Evidence: original 713c3f7 passes three transport cases; 677f48b reproduces both
 - [x] Verify the same 500-item cached rewrite retains its previous story after a mocked 400, succeeds on a user-triggered retry without reanalysis, and leaves no stale job updates. Complete required checks and publish via Pages.
 
 Validation: 74 unit tests and 30 browser checks pass (29 existing checks plus the new cached rewrite regression). The new regression also passes against the minified production build. No paid API requests were made; the OpenAI policy rejection itself is not bypassed or changed.
+
+## 23. Expanded supplied music library
+
+- [x] Add the 12 newly supplied tracks with distinct public names; retain the seven existing IDs/files and creator/source provenance. Preserve audio bytes and record the rename map.
+- [x] Extend the catalog with multi-value genres, existing moods/vibes, types, descriptions and vocal status. Distinguish source-verified details from title-based curation and unknown vocals.
+- [x] Show and filter the richer details in Music, send them to story/chat planning, and use relevant brief metadata for local recommendations while preserving manual choices.
+- [x] Rebuild measured beat/waveform metadata locally, verify all files/identities/decoding, run checks and publish. No paid AI/audio analysis is needed.
+
+Validation (2026-11-29): 79 unit tests; 30 existing Chrome checks plus the new music-library check pass (the optional five-minute benchmark remains skipped). The new check initially raced sample import; it now waits for the editable draft before browsing. All 19 files load browser audio metadata; filters, source/vocal details and explicit selection pass. SHA-256 comparisons verify all public copies against local sources, unique recordings, and unchanged timing/waveform data for the existing seven. Build and secret/distribution checks pass. No paid AI requests.

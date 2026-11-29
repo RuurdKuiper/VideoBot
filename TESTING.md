@@ -56,7 +56,7 @@ This primarily measures composition and encoding of a small set of images/short 
 
 ## Bundled music
 
-Seven owner-supplied tracks are the standard catalog. Their copied bytes/checksums were verified; all have measured durations and real RMS waveforms. Beat/phase estimates have moderate heuristic confidence and are editable. Their permissions are recorded in public/music/LICENSE.md.
+Nineteen owner-supplied tracks are the standard catalog (expanded from seven on 2026-11-29). Their copied bytes/checksums were verified; all have measured durations and real RMS waveforms. Beat/phase estimates have moderate heuristic confidence and are editable. Their permissions are recorded in public/music/LICENSE.md.
 
 ## Known boundaries
 
@@ -225,3 +225,31 @@ A synthetic project with 500 already-analysed photos reproduced Maximum update d
 The regression now passes in development and the minified production build: first story request gets a mocked HTTP 400 invalid_prompt, the old story remains, a user-triggered retry succeeds, exactly two story requests are made with no repeated frame analysis, and a delayed progress callback cannot resurrect the finished job. Provider errors now include task/model and x-request-id when available and exposed through CORS; the mocked response explicitly exposes this header. Unit coverage checks key redaction, no automatic retry of rejected prompts, and no billing entry for a rejected request. No prompts or keys are logged.
 
 Verification: 74 unit tests passed; 29 existing browser checks passed in the full run, and the corrected new cached rewrite check passed separately in development and production (30 browser checks total). The opt-in encoding benchmark was skipped because encoding is unchanged. Production build, whitespace and secret checks passed. No paid AI calls were made. This fixes the React failure; it does not change OpenAI's policy classification.
+
+## Expanded music library — 2026-11-29
+
+Added 12 owner-supplied recordings, giving 19 standard tracks. Friendly aliases,
+original filenames, creator/source links and metadata basis are maintained in
+scripts/music-library.json. Multi-value genres, moods/vibes and types plus vocal
+status/descriptions are retained by project schemas and supplied to AI planning.
+Labels come from publisher listings or supplied-name curation, not AI listening;
+unsupported vocal status remains unknown. Local recommendations recognize genre
+requests, instrumental preferences and seasonal context, while explicit choices
+remain authoritative.
+
+- **79 unit tests pass**, including unique files/checksums, legacy timing overrides,
+  tag intersections, planning metadata, vocal uncertainty, seasonal ranking and
+  manual music choices.
+- **31 Chrome checks pass across the full suite and corrected music-test rerun**:
+  the 30 existing editor/export/preview/cache checks and one new music workflow.
+  The music test initially raced asynchronous sample import; waiting for the
+  editable draft fixes the test. The opt-in five-minute benchmark stays skipped.
+- All 19 MP3s load browser metadata with duration differences below 0.2 seconds.
+  Every public copy matches its local source bytes; all checksums are distinct.
+  Existing seven IDs, filenames, audio bytes, beats, waveforms, tempo, offset,
+  duration and energy remain unchanged. Added recordings were decoded locally
+  with FFmpeg for RMS/tempo/beat estimates; estimates remain editable heuristics.
+- Music browsing exercises genre/type intersections, empty results, clearing
+  filters, track details and manual selection. Screenshot:
+  artifacts/interface-music-library.png. Audio previews retain preload=none.
+- npm run build and npm run check:secrets pass. No paid AI requests were made.

@@ -1,10 +1,11 @@
 # Bundled music
 
-The default `catalog.json` contains only the seven owner-supplied MP3s copied
-from `music/`: Travel Around (default), Travel, Holiday, Upbeat Funk, Acoustic,
-Emotional, and Sunset. See [LICENSE.md](LICENSE.md) for the explicit owner
-permission and the distinction between Owner-cleared and a published license.
-"VideoBot travel collection" identifies the collection, not a known composer.
+The default `catalog.json` contains 19 owner-supplied recordings. Twelve additions
+have distinct browsing names, with the original seven IDs/files retained for
+saved-project compatibility. See [LICENSE.md](LICENSE.md) for permission and
+credits. `scripts/music-library.json` is the maintained source of names, original
+filenames, creator/source links, multi-value genres, moods/vibes, types, vocal
+status, short descriptions and metadata provenance.
 
 Reproduce the unchanged copies and local analysis with:
 
@@ -23,8 +24,11 @@ does not establish true downbeats. The first beat and four equal-duration
 sections are heuristics, not authored musical markers. Their confidence values
 are bounded heuristic scores, not calibrated probabilities. Users should be
 able to edit BPM and beat offset, particularly on sparse or changing-tempo music.
-Mood tags are editorial hints based on the supplied track names. Rankings also
-use measured energy and estimated tempo.
+Genre/vibe/type tags are editorial hints based on supplied names and linked
+publisher listings, with their basis recorded per track. Unconfirmed vocals
+remain unknown. These tags are shown and filterable in Music, sent to AI story
+and chat planning, and used with measured energy/tempo by local recommendations.
+Christmas music is downranked for generic vacations unless the brief requests it.
 
 The three optional original synthesized scores remain on disk but are not in
 the standard catalog. Their metadata is in `generated-catalog.json`; their

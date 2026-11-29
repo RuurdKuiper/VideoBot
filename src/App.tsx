@@ -16,6 +16,7 @@ import { applyProjectSettings, removeAsset, retimeExistingEdit, selectSoundtrack
 import { qualityCandidates, qualityDecision } from './quality';
 import { needsSmartCrop, refreshSmartFraming, suggestFraming } from './framing';
 import { deviceLimits, Semaphore } from './performance';
+import { matchesMusic, mergeTracks, musicTagOptions } from './music';
 import { alternativeCandidates, replaceShot } from './alternatives';
 import { AssetDialog, Field, Modal, SettingsDialog, ShotInspector } from './Controls';
 
@@ -39,13 +40,16 @@ export default function App() {
   const [settingsRefresh, setSettingsRefresh] = useState(false);
   const [job, setJob] = useState<Job | null>(null), controller = useRef<AbortController | null>(null);
   const [notice, setNotice] = useState(''), [saveStatus, setSaveStatus] = useState('Saved on this device');
+  const [musicQuery, setMusicQuery] = useState(''), [musicGenre, setMusicGenre] = useState(''), [musicMood, setMusicMood] = useState(''), [musicType, setMusicType] = useState('');
   const [filter, setFilter] = useState('all'), [selectedAsset, setSelectedAsset] = useState<string | null>(null);
   const [selectedShot, setSelectedShot] = useState<string | null>(null), [seek, setSeek] = useState({ time: 0, serial: 0 });
   const [message, setMessage] = useState(''), [output, setOutput] = useState<{ url: string; blob: Blob } | null>(null);
   const [directFile, setDirectFile] = useState(false), [dragging, setDragging] = useState(false), [storage, setStorage] = useState('');
   const mediaInput = useRef<HTMLInputElement>(null), folderInput = useRef<HTMLInputElement>(null);
   const projectInput = useRef<HTMLInputElement>(null), musicInput = useRef<HTMLInputElement>(null), chatBottom = useRef<HTMLDivElement>(null);
-  const tracks = [...new Map([...catalog, ...project.customTracks].map(t => [t.id, t])).values()];
+  const tracks = mergeTracks(catalog, project.customTracks);
+  const visibleTracks = recommendTracks(tracks, project.story?.mood || 'uplifting', { style: project.settings.editStyle, duration: project.settings.duration, brief: project.brief })
+    .filter(t => matchesMusic(t, { query: musicQuery, genre: musicGenre, mood: musicMood, type: musicType }));
   const track = tracks.find(t => t.id === project.musicId);
   const ready = project.assets.filter(a => a.status === 'ready' && a.included);
   const linked = ready.filter(a => files.has(a.id)).length, analyzed = ready.filter(a => !!a.analysis).length;
@@ -53,7 +57,7 @@ export default function App() {
   const commit = (next: Project) => { current.current = next; setProject(next); };
   const mutate = (fn: (p: Project) => Project) => commit(fn(current.current));
   const syncFiles = (next: Map<string, File>) => { fileRef.current = next; setFiles(next); };
-  const allTracks = () => [...new Map([...catalog, ...current.current.customTracks].map(t => [t.id, t])).values()];
+  const allTracks = () => mergeTracks(catalog, current.current.customTracks);
   const client = () => new OpenAIClient(key, current.current.settings, () => spent(current.current),
     usage => mutate(p => ({ ...p, usage: [...p.usage, usage] })));
   const notify = (text: string) => setNotice(text);
@@ -162,7 +166,7 @@ export default function App() {
       setJob({ label: 'Checking capture quality locally · ' + (++complete) + ' of ' + candidates.length, fraction: complete / candidates.length });
     }, signal)));
   }
-  const musicPreferences = (p: Project) => ({ style: p.settings.editStyle, duration: p.settings.duration });
+  const musicPreferences = (p: Project) => ({ style: p.settings.editStyle, duration: p.settings.duration, brief: p.brief });
   function selectAutomaticMusic(p: Project, story: NonNullable<Project['story']>) {
     return selectSoundtrack(p, story, allTracks());
   }
@@ -517,12 +521,22 @@ export default function App() {
           <div className="page-heading"><div><span className="eyebrow">SOME MEMORIES HAVE A SOUNDTRACK</span><h1>Find your film’s rhythm.</h1><p>Set the mood. We’ll fit the moments to the music.</p></div><button className="button secondary" disabled={!!job} onClick={() => musicInput.current?.click()}><Upload size={17}/>Upload music</button></div>
           <div className="music-recommendation"><div><strong>{project.musicChosenByUser ? 'Your soundtrack choice' : 'Automatic soundtrack selection'}</strong><p>{project.musicReason || 'VideoBot can choose from this library using your story’s mood, style, tempo, and film length.'}</p></div>
             <button className="button secondary" disabled={!!job || !tracks.length} onClick={() => { const chosen = recommendTracks(allTracks(), current.current.story?.mood || 'uplifting', musicPreferences(current.current))[0]; if (chosen) chooseMusic(chosen.id, 0, true); }}><Sparkles size={16}/>Choose for me</button></div>
-          <div className="music-grid">{recommendTracks(tracks, project.story?.mood || 'uplifting', musicPreferences(project)).map((t, i) => <article className={'music-card ' + (t.id === project.musicId ? 'selected' : '')} key={t.id}>
+          <div className="music-filters">
+            <Field label="Find music"><input type="search" value={musicQuery} placeholder="Name, artist or tags…" onChange={e => setMusicQuery(e.target.value)}/></Field>
+            <Field label="Music genre"><select value={musicGenre} onChange={e => setMusicGenre(e.target.value)}><option value="">All genres</option>{musicTagOptions(tracks, 'genres').map(tag => <option key={tag}>{tag}</option>)}</select></Field>
+            <Field label="Music vibe"><select value={musicMood} onChange={e => setMusicMood(e.target.value)}><option value="">All vibes</option>{musicTagOptions(tracks, 'moods').map(tag => <option key={tag}>{tag}</option>)}</select></Field>
+            <Field label="Music type"><select value={musicType} onChange={e => setMusicType(e.target.value)}><option value="">All types</option>{musicTagOptions(tracks, 'types').map(tag => <option key={tag}>{tag}</option>)}</select></Field>
+          </div><div className="music-results"><span>{visibleTracks.length} of {tracks.length} tracks</span>{(musicQuery || musicGenre || musicMood || musicType) && <button className="text-button" onClick={() => { setMusicQuery(''); setMusicGenre(''); setMusicMood(''); setMusicType(''); }}>Clear music filters</button>}</div>
+          {!visibleTracks.length && <p className="muted">No tracks match these filters. Try a broader selection.</p>}
+          <div className="music-grid">{visibleTracks.map((t, i) => <article className={'music-card ' + (t.id === project.musicId ? 'selected' : '')} key={t.id}>
             <div className={'album-art art-' + (i % 3)}><Music2 size={38}/><span>{t.uploaded ? 'YOUR SOUNDTRACK' : t.artist === 'VideoBot' ? 'VIDEOBOT ORIGINALS' : 'THE TRAVEL COLLECTION'}</span></div>
             <div className="music-info"><div className="section-heading"><h3>{t.title}</h3>{t.id === project.musicId && <CheckCircle2 size={19}/>}</div>
-              <p>{t.moods.slice(0, 3).join(' · ')}</p><div className="pill-row"><span className="pill">{t.bpm} BPM</span><span className="pill">{formatTime(t.duration)}</span><span className="pill">{t.license}</span></div>
+              <p className="music-artist">{t.artist}</p>{t.description && <p className="music-description">{t.description}</p>}
+              <dl className="music-tags"><div><dt>Genre</dt><dd>{t.genres?.join(' · ') || 'Not tagged'}</dd></div><div><dt>Vibe</dt><dd>{t.moods.join(' · ')}</dd></div><div><dt>Type</dt><dd>{t.types?.join(' · ') || 'Not tagged'}</dd></div></dl>
+              <div className="pill-row"><span className="pill">{t.bpm} BPM</span><span className="pill">{formatTime(t.duration)}</span><span className="pill">{t.license}</span></div>
               <MusicPreview track={t}/>
               <button className={'button ' + (t.id === project.musicId ? 'secondary' : 'primary')} disabled={!!job} onClick={() => chooseMusic(t.id, 0)}>{t.id === project.musicId ? 'Selected soundtrack' : 'Use this track'}</button>
+              <details className="track-details"><summary>Track details</summary><p>{t.sourceTitle ? 'Original title: ' + t.sourceTitle : t.title}</p><p>Vocals: {t.vocalStatus && t.vocalStatus !== 'unknown' ? t.vocalStatus : 'not confirmed'}</p>{t.metadataSource && <p>{t.metadataSource}</p>}{t.sourceUrl && <a href={t.sourceUrl} target="_blank" rel="noreferrer">Creator/source listing</a>}</details>
             </div></article>)}</div>
           <button className="text-button" disabled={!!job} onClick={() => chooseMusic(null, 0)}>Use original sound only</button>
           {track && <div className="music-adjust"><div><span className="eyebrow">FINE-TUNE THE GROOVE</span><h3>{track.title}</h3><p className="muted">{track.uploaded ? 'Beat positions are estimates. Adjust the grid if it drifts.' : 'Original track with an annotated beat grid.'}</p></div>

@@ -1,3 +1,4 @@
+import { musicBriefScore } from './music';
 import { assetTime, totalDuration, uid, type Asset, type Project, type Proposal, type Shot, type Story, type Track, type Settings } from './domain';
 import { editorialFields, qualityDecision, usableWindows } from './quality';
 import { suggestFraming } from './framing';
@@ -215,13 +216,13 @@ export function validateTimeline(shots: Shot[], assets: Asset[], chronologicalOr
   if (totalDuration(shots) > 3600.01) errors.push('The timeline exceeds the supported one-hour limit.');
   return [...new Set(errors)];
 }
-type MusicPreference = { style?: Settings['editStyle']; duration?: number };
+type MusicPreference = { style?: Settings['editStyle']; duration?: number; brief?: string };
 export function recommendTracks(tracks: Track[], mood: string, preference: MusicPreference = {}) {
   const synonyms: Record<string, string[]> = { calm: ['calm', 'reflective', 'acoustic', 'gentle'], reflective: ['reflective', 'emotional', 'calm', 'sunset'],
     uplifting: ['uplifting', 'travel', 'bright', 'hopeful'], joyful: ['joyful', 'upbeat', 'funk', 'happy'], adventurous: ['adventurous', 'adventure', 'energetic', 'active', 'travel'] };
   const target: Record<string, number> = { calm: .25, reflective: .3, uplifting: .6, joyful: .8, adventurous: .8 };
   const energy = Math.max(0, Math.min(1, (target[mood] ?? .5) + (preference.style === 'energetic' ? .15 : preference.style === 'reflective' ? -.15 : 0)));
-  const score = (t: Track) => (synonyms[mood] || [mood]).reduce((n, tag) => n + (t.moods.some(m => m.toLowerCase() === tag) ? .75 : 0), 0)
+  const score = (t: Track) => musicBriefScore(t, preference.brief) + (synonyms[mood] || [mood]).reduce((n, tag) => n + (t.moods.some(m => m.toLowerCase() === tag) ? .75 : 0), 0)
     - Math.abs(t.energy - energy) * 1.5 - (t.duration < (preference.duration ?? 0) ? .35 : 0)
     - Math.abs(t.bpm - (preference.style === 'energetic' ? 125 : preference.style === 'reflective' ? 85 : 105)) / 200 + (t.sections.length >= 3 ? .08 : 0);
   return [...tracks].sort((a, b) => score(b) - score(a) || a.id.localeCompare(b.id));

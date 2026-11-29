@@ -13,8 +13,10 @@ actual user workflow.
   ignored artifacts/api-test-usage.json ledger and the existing guarded scripts.
   Test only a few real photos/videos; use synthetic assets for collection limits.
 - namib/ contains private test footage. Root music/ is an ignored source folder.
-  The owner expressly approved the seven copied public/music/ tracks for
-  distribution as the standard library; see its permission notice.
+  The owner expressly approved the 19 copied public/music/ tracks for
+  distribution as the standard library; see its permission notice. Maintain
+  scripts/music-library.json for names/tags/provenance; preserve existing IDs
+  and audio bytes. Do not infer confirmed instrumental status from missing vocals metadata.
 - Story, manual edits, chat, preview, and export share the same timeline model.
   Preserve source bounds, chronology, shot locks, explicit music choices, and
   separation of source timestamps from final soundtrack timestamps.

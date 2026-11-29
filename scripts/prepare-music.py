@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Copy and locally analyze the seven owner-cleared VideoBot music files.
+"""Copy and locally analyze the owner-supplied VideoBot music collection.
 
 Requires numpy, ffmpeg and ffprobe. No API calls, network, or secret access.
 Source MP3s are copied byte-for-byte from music/ into public/music/.
@@ -23,16 +23,8 @@ RATE = 16000
 HOP = 160
 WINDOW = 1024
 
-# Ordered so Travel Around is the starter/default track in the standard library.
-LIBRARY = [
-    ("travel-around", ["travel", "uplifting", "adventure", "bright"]),
-    ("travel", ["travel", "uplifting", "scenic"]),
-    ("holiday", ["holiday", "sunny", "playful", "warm"]),
-    ("upbeat-funk", ["energetic", "funk", "playful", "active"]),
-    ("acoustic", ["acoustic", "calm", "nature", "warm"]),
-    ("emotional", ["emotional", "reflective", "nostalgic", "calm"]),
-    ("sunset", ["sunset", "calm", "reflective", "warm"]),
-]
+# Keep metadata/renames reviewable independently of the signal-analysis implementation.
+LIBRARY = json.loads((ROOT / "scripts" / "music-library.json").read_text())
 
 
 def probe(path):
@@ -136,14 +128,22 @@ def estimate_grid(onset, duration):
     return round(bpm, 2), round(offset, 6), beats, round(confidence, 3)
 
 
-def analyze(name, moods):
-    source = SOURCE/f"{name}.mp3"
-    destination = OUT/source.name
+def analyze(entry, cached=None):
+    name, moods = entry["id"], entry["moods"]
+    source = SOURCE / entry["sourceFile"]
+    if not source.is_file():
+        source = SOURCE / entry["originalFilename"]
+    destination = OUT / f"{name}.mp3"
     if not source.is_file():
         raise FileNotFoundError(f"Missing supplied track: {source.name}")
     shutil.copyfile(source, destination)
     digest = hashlib.sha256(source.read_bytes()).hexdigest()
     assert hashlib.sha256(destination.read_bytes()).hexdigest() == digest
+    metadata_fields = {key: entry[key] for key in ["title", "artist", "genres", "moods", "types", "vocalStatus", "description", "sourceUrl", "sourceTitle", "metadataSource"] if key in entry}
+    metadata_fields.update(originalFilename=entry["originalFilename"], sourceFilename=source.name,
+                           provenance=f"Supplied in music/; bundled distribution requested by project owner on {entry['authorizedOn']}")
+    if cached and cached.get("sha256") == digest:
+        return {**cached, **metadata_fields, "file": destination.name}
     metadata = probe(destination)
     pcm = decode(destination)
     duration = len(pcm)/RATE
@@ -161,26 +161,35 @@ def analyze(name, moods):
         begin, end = boundaries[i], boundaries[i+1]
         sections.append(dict(time=round(duration*i/4,6), label=label,
                              energy=round(float(np.mean(waveform[begin:end])),6)))
-    return dict(
+    result = dict(
         id=name, title=" ".join(word.capitalize() for word in name.split("-")),
-        artist="VideoBot travel collection", file=source.name,
+        artist=entry["artist"], file=destination.name,
         duration=round(duration,6), musicalDuration=round(duration,6),
         bpm=bpm, firstBeatOffset=offset, beats=beats, sections=sections,
         moods=moods, energy=round(energy,4),
         license="Owner-cleared", licenseUrl="music/LICENSE.md",
         waveform=[round(float(value),6) for value in waveform], confidence=confidence,
         analysisMethod="Local spectral-onset constant-tempo estimate; grid and sections are editable heuristics",
-        provenance="Supplied in music/; bundled use and distribution expressly authorized by project owner on 2026-11-28",
         sha256=digest, fileSize=source.stat().st_size,
         containerDuration=float(metadata["format"]["duration"]),
     )
+    return {**result, **metadata_fields}
 
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
+    previous = {t["id"]: t for t in json.loads((OUT / "catalog.json").read_text())} if (OUT / "catalog.json").exists() else {}
+    ids = [e["id"] for e in LIBRARY]
+    titles = [e["title"].casefold() for e in LIBRARY]
+    if len(ids) != len(set(ids)) or len(titles) != len(set(titles)):
+        raise ValueError("Track IDs and display titles must be distinct")
+    for entry in LIBRARY:
+        for key in ["sourceFile", "originalFilename"]:
+            if Path(entry[key]).name != entry[key]: raise ValueError("Source names must be plain file names")
     catalog=[]
-    for name,moods in LIBRARY:
-        track=analyze(name,moods)
+    for entry in LIBRARY:
+        name=entry["id"]
+        track=analyze(entry, previous.get(name))
         catalog.append(track)
         print(f'{name}: {track["duration"]:.3f}s; estimated {track["bpm"]:.2f} BPM; confidence {track["confidence"]:.2f}; {track["fileSize"]:,} bytes')
     (OUT/"catalog.json").write_text(json.dumps(catalog,indent=2)+"\n")

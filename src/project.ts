@@ -6,7 +6,7 @@ export function selectSoundtrack(project: Project, story: Story, tracks: Track[]
   const suggested = story.soundtrack?.trackId;
   const chosen = project.musicChosenByUser ? tracks.find(t => t.id === project.musicId)
     : tracks.find(t => t.id === suggested) ?? recommendTracks(tracks, story.mood,
-      { style: project.settings.editStyle, duration: project.settings.duration })[0];
+      { style: project.settings.editStyle, duration: project.settings.duration, brief: project.brief })[0];
   return { chosen, musicId: project.musicChosenByUser ? project.musicId : chosen?.id ?? null,
     musicReason: project.musicChosenByUser ? project.musicReason : chosen
       ? (suggested === chosen.id ? story.soundtrack?.reason : undefined) || musicReason(chosen, story.mood, project.settings) : '' };
