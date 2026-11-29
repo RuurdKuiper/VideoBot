@@ -529,3 +529,5 @@ Validation: 74 unit tests and 30 browser checks pass (29 existing checks plus th
 - [x] Rebuild measured beat/waveform metadata locally, verify all files/identities/decoding, run checks and publish. No paid AI/audio analysis is needed.
 
 Validation (2026-11-29): 79 unit tests; 30 existing Chrome checks plus the new music-library check pass (the optional five-minute benchmark remains skipped). The new check initially raced sample import; it now waits for the editable draft before browsing. All 19 files load browser audio metadata; filters, source/vocal details and explicit selection pass. SHA-256 comparisons verify all public copies against local sources, unique recordings, and unchanged timing/waveform data for the existing seven. Build and secret/distribution checks pass. No paid AI requests.
+
+Published source ddb11e2 via successful Pages run 46260520071. Hosted Chrome verified all 19 public files, filters, playback of a new soundtrack and a four-second H.264/AAC sample export with no page errors or AI calls. See TESTING.md.

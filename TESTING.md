@@ -253,3 +253,10 @@ remain authoritative.
   filters, track details and manual selection. Screenshot:
   artifacts/interface-music-library.png. Audio previews retain preload=none.
 - npm run build and npm run check:secrets pass. No paid AI requests were made.
+
+Hosted verification: source commit ddb11e2 passed GitHub Actions run 46260520071
+(build/deploy). Chrome verified all 19 public audio URLs and exact file lengths,
+filtered house/singing tracks, selected and played Velvet Evening (164.88 s),
+and exported a 4.030688-second H.264/AAC MP4 from the sample trip at 480p.
+No page errors or AI requests occurred. Artifacts: hosted-music-library.png and
+hosted-music.mp4 in the ignored artifacts/ directory.
