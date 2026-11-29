@@ -297,3 +297,9 @@ protected events and neighboring locks permit. Song selection immediately
 retimes the current selection; Apply updated settings retimes it again, whereas
 Update story & preview can rewrite footage choices. Existing downloads need an
 explicit new render to reflect changes.
+
+Published source fe8dbfc passed Pages workflow 46266223865. Hosted Chrome verified
+editable generic text, four distinct successive soundtrack choices, absent
+permission badges, and a manual 50% crop surviving those music changes. The live
+build exported a 4.030688-second 480×854 H.264/AAC portrait MP4 with no page errors
+or AI calls (artifacts/hosted-partial-crop.mp4 and hosted-partial-project.json).
