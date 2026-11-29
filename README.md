@@ -29,7 +29,7 @@ The app has no server runtime. The local .env key is used only by optional devel
 
 **Create automatically** runs analysis, story planning, soundtrack selection, and timing, then opens the editable preview for review. Your explicit soundtrack choice and locked moments are respected. Choose **Finish film → Render my film** when you’re ready to create the downloadable MP4.
 
-Local capture checks and AI requests overlap, with a small device-dependent decode/feature-worker pool. **AI models and cost estimates → Concurrent AI requests** defaults to Automatic (two or four); it reduces concurrency after rate limits. A manual limit of one to six is available. Completed results and cost accounting are retained on cancellation/failure.
+Local capture checks and AI requests overlap, with a small device-dependent decode/feature-worker pool. **AI models and cost estimates → Concurrent AI requests** defaults to Automatic (two or four); it reduces concurrency after rate limits. A manual limit of one to six is available. Completed results and cost accounting are retained on cancellation/failure. Fully cached rewrites reuse analysis without redundant per-item project updates. Provider errors such as HTTP 400 identify the failed task, model, and request ID when exposed by the API; a provider policy rejection preserves the existing story.
 
 Preview keeps the next shot ready, uses one film-level playback clock with rounding-safe cuts and pauses while a source buffers, and stops repainting an unchanged paused image. Bounded memory caches reuse decoded photos, analysis-sized photo images, sampled video frames and music. **No proxy videos are generated**; preview and export use originals. Clearing the local workspace also clears these transient caches.
 

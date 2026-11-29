@@ -73,7 +73,9 @@ export class OpenAIClient {
           if (response.status === 404) throw new Error('The selected model is unavailable to this key. Choose an available model in AI settings.');
           const data = await response.json().catch(() => ({}));
           const message = String(data.error?.message || 'Request failed.').replaceAll(this.key, '[redacted]').slice(0, 300);
-          throw new Error('OpenAI ' + response.status + ': ' + message);
+          const requestId = response.headers.get('x-request-id')?.slice(0, 160);
+          throw new Error(('OpenAI ' + response.status + ' during ' + purpose + ' (' + model + '): ' + message
+            + (requestId ? ' Request ID: ' + requestId : '')).replaceAll(this.key, '[redacted]'));
         }
         uncertainBilling = true;
         const data = await response.json();

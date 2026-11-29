@@ -33,6 +33,9 @@ actual user workflow.
   bounded and clear them with the workspace. A Quick analysis never satisfies a
   Thorough request; legacy results count as Thorough. Preserve budget reservations
   across concurrent requests and do not bill requests cancelled before transmission.
+- Cached analysis batches must skip same-object cache writes and coalesce progress
+  on task boundaries; clear pending progress timers before a job finishes or fails.
+  Large fully cached rewrites must remain covered to prevent React update-depth loops.
 - Preview: the film clock owns timeline progress. Never assign it from native
   video.currentTime. Handle EOF before calling play(), use exact adjacent cut
   starts and rounding-safe shot lookup, and defer seeks until metadata is ready.

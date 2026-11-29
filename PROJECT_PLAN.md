@@ -511,3 +511,12 @@ Validation: 70 unit tests and all 24 default Chrome browser tests passed (one ex
 - [x] Verify multiple consecutive clips, full-source endings, mixed photos/videos, seeks, pause/resume/replay, soundtrack sync and media startup delays. Publish via Pages after checks.
 
 Evidence: original 713c3f7 passes three transport cases; 677f48b reproduces both reported regression classes. Fixed implementation passes 73 unit tests and all 29 default Chrome browser tests, including five multi-source transport scenarios; the unchanged export engine passes its reference pixel/audio checks. No paid API calls.
+
+## 22. Cached rewrite React update-depth failure and API diagnostics
+
+- [x] Reproduce React #185/Maximum update depth exceeded on a fully cached 500-photo project before its story API request.
+- [x] Avoid rewriting already-present cached analysis into project state; coalesce analysis/inspection progress on 80 ms task boundaries and cancel/flush timers on completion or failure.
+- [x] Show the failed API task, selected model and provider request ID when available, while redacting the key. Keep policy rejections separate; do not retry rejected prompts automatically.
+- [x] Verify the same 500-item cached rewrite retains its previous story after a mocked 400, succeeds on a user-triggered retry without reanalysis, and leaves no stale job updates. Complete required checks and publish via Pages.
+
+Validation: 74 unit tests and 30 browser checks pass (29 existing checks plus the new cached rewrite regression). The new regression also passes against the minified production build. No paid API requests were made; the OpenAI policy rejection itself is not bypassed or changed.

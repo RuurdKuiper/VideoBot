@@ -200,8 +200,15 @@ export default function App() {
     const qualityQueue = new Semaphore(deviceLimits().decoders);
     // Start local inspection independently so network waits never hold the decode queue.
     let inspected = 0, index = 0, complete = 0, failure: unknown = null;
-    const progress = () => setJob({ label: 'Capture checks ' + inspected + '/' + candidates.length + ' · Understood ' + complete + '/' + candidates.length,
-      fraction: (inspected * .3 + complete * .7) / candidates.length });
+    let progressTimer: ReturnType<typeof setTimeout> | null = null;
+    const publishProgress = () => {
+      progressTimer = null;
+      setJob({ label: 'Capture checks ' + inspected + '/' + candidates.length + ' · Understood ' + complete + '/' + candidates.length,
+        fraction: (inspected * .3 + complete * .7) / candidates.length });
+    };
+    // A cached rewrite can finish hundreds of items in the same microtask burst.
+    // Publish progress on a task boundary, rather than nesting React updates per item.
+    const progress = () => { if (!progressTimer) progressTimer = setTimeout(publishProgress, 80); };
     const inspections = candidates.map(a => qualityQueue.run(async () => {
       await ensureTechnical(a, taskSignal, depth); inspected++; progress();
     }, taskSignal).then(() => null, error => error));
@@ -219,7 +226,9 @@ export default function App() {
           const keys = analysisCacheKeys(asset, current.current.settings);
           let cached = force ? undefined : keys.includes(asset.analysis?.key ?? '') ? asset.analysis : undefined;
           if (!force && !cached) for (const key of keys) { cached = await analysisCache(key); if (cached) break; }
-          if (cached) mutate(p => ({ ...p, assets: p.assets.map(a => a.id === asset.id ? { ...a, analysis: cached } : a) }));
+          if (cached) {
+            if (cached !== asset.analysis) mutate(p => ({ ...p, assets: p.assets.map(a => a.id === asset.id ? { ...a, analysis: cached } : a) }));
+          }
           else {
             const file = fileRef.current.get(asset.id);
             if (!file) throw new Error('Relink your source files before analyzing.');
@@ -233,9 +242,15 @@ export default function App() {
         } catch (error) { if (!failure) failure = error; controller.abort(); }
       }
     };
-    await Promise.all(Array.from({ length: current.current.settings.analysisConcurrency || deviceLimits().requests }, () => worker()));
-    await Promise.all(inspections);
-    if (failure) throw failure;
+    try {
+      await Promise.all(Array.from({ length: current.current.settings.analysisConcurrency || deviceLimits().requests }, () => worker()));
+      await Promise.all(inspections);
+      if (failure) throw failure;
+    } finally {
+      if (progressTimer) clearTimeout(progressTimer);
+      // Flush once and leave no delayed update that could resurrect a finished job.
+      if (!taskSignal.aborted) publishProgress();
+    }
   }
   async function makeAIStory(signal: AbortSignal, force = false) {
     await analyzeAll(signal, force);

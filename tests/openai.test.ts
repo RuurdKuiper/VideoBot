@@ -58,6 +58,17 @@ describe('OpenAI request allowance and metering', () => {
     expect(JSON.parse(body).reasoning).toEqual({ effort: 'none' });
     expect(JSON.parse(body).text.format.strict).toBe(true);
   });
+  it('reports the failed task, model and provider request ID without leaking the key or retrying a rejected prompt', async () => {
+    const entries: Usage[] = [];
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ error: { code: 'invalid_prompt', message: 'Rejected prompt test-key' } }),
+      { status: 400, headers: { 'x-request-id': 'req_story_test' } }));
+    vi.stubGlobal('fetch', fetch);
+    const client = new OpenAIClient('test-key', defaults, () => 0, u => entries.push(u));
+    const error = await client.request('Plan story', schema, '', '', [], true).catch(error => error);
+    expect(error.message).toContain('OpenAI 400 during Plan story (' + defaults.plannerModel + ')');
+    expect(error.message).toContain('Request ID: req_story_test'); expect(error.message).not.toContain('test-key');
+    expect(fetch).toHaveBeenCalledTimes(1); expect(entries).toHaveLength(0);
+  });
   it('backs off on rate limits without billing rejected attempts', async () => {
     const entries: Usage[] = [];
     const fetch = vi.fn().mockResolvedValueOnce(new Response('{}', { status: 429, headers: { 'Retry-After': '.01' } }))
