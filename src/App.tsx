@@ -1,3 +1,4 @@
+import { musicMarkers } from './rhythm';
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { Clapperboard, FolderPlus, ScanEye, BookOpen, Music2, SlidersHorizontal, Download, Sparkles, ShieldCheck,
   KeyRound, Check, Upload, Image as ImageIcon, Film, X, Undo2, Save, MessageCircle, Plus, Lock, CheckCircle2,
@@ -7,7 +8,7 @@ import { EXAMPLE_BRIEF, TrackSchema, assetTime, captureSnapshot, defaults, dimen
 import { analysisCache, technicalCache, clearLocalData, downloadBlob, exportProject, loadProject, readProject, saveProject, storageInfo } from './storage';
 import { assessAsset, fingerprint, inspectFile, isMedia, sampleAsset, checkAbort, clearMediaCaches } from './media';
 import { analyzeAsset, analysisKey, analysisCacheKeys, applyEdit, chatEdit, chooseAlternative, findCrop, estimateAnalysis, OpenAIClient, planStory } from './openai';
-import { chronological, localStory, makeTimeline, musicBeats, musicReason, recommendTracks, reflow, validateTimeline } from './timeline';
+import { chronological, localStory, makeTimeline, musicReason, recommendTracks, reflow, validateTimeline } from './timeline';
 import { clearAudioCaches, inspectMusic, setBeatGrid } from './audio';
 import { exportVideo } from './render';
 import { Preview } from './Preview';
@@ -551,13 +552,14 @@ export default function App() {
               <details className="track-details"><summary>Track details</summary>{t.licenseUrl && <p><a href={import.meta.env.BASE_URL + t.licenseUrl}>Music permissions</a></p>}<p>{t.sourceTitle ? 'Original title: ' + t.sourceTitle : t.title}</p><p>Vocals: {t.vocalStatus && t.vocalStatus !== 'unknown' ? t.vocalStatus : 'not confirmed'}</p>{t.metadataSource && <p>{t.metadataSource}</p>}{t.sourceUrl && <a href={t.sourceUrl} target="_blank" rel="noreferrer">Creator/source listing</a>}</details>
             </div></article>)}</div>
           <button className="text-button" disabled={!!job} onClick={() => chooseMusic(null, 0)}>Use original sound only</button>
-          {track && <div className="music-adjust"><div><span className="eyebrow">FINE-TUNE THE GROOVE</span><h3>{track.title}</h3><p className="muted">{track.uploaded ? 'Beat positions are estimates. Adjust the grid if it drifts.' : 'Original track with an annotated beat grid.'}</p></div>
+          {track && <div className="music-adjust"><div><span className="eyebrow">FINE-TUNE THE GROOVE</span><h3>{track.title}</h3><p className="muted">{track.uploaded ? 'Beat positions are estimates. Adjust the grid if it drifts.' : track.rhythm?.mode === 'tracked' ? 'Pre-analysed beat positions and local tempo are reused. BPM or first-beat edits switch to a manual grid.' : 'Estimated beat positions; adjust the grid if it drifts.'}</p></div>
+            {project.customTracks.some(t => t.id === track.id) && catalog.some(t => t.id === track.id && t.rhythm?.mode === 'tracked') && <button className="text-button" disabled={!!job} onClick={() => { mutate(p => ({ ...p, customTracks: p.customTracks.filter(t => t.id !== track.id) })); chooseMusic(track.id); }}>Restore analysed beats</button>}
             <div className="settings-grid"><Field label="Tempo (BPM)"><input type="number" min="30" max="240" defaultValue={track.bpm} key={track.id + track.bpm} disabled={!!job} onBlur={e => {
-              const bpm = +e.target.value; if (bpm < 30 || bpm > 240) return;
+              const bpm = +e.target.value; if (bpm < 30 || bpm > 240 || bpm === track.bpm) return;
               const updated = setBeatGrid(track, bpm, track.firstBeatOffset);
               mutate(p => ({ ...p, customTracks: [...p.customTracks.filter(t => t.id !== track.id), updated] })); chooseMusic(track.id);
             }}/></Field><Field label="First beat (seconds)"><input type="number" min="0" max={track.duration} step="0.01" defaultValue={track.firstBeatOffset} key={track.id + '-offset-' + track.firstBeatOffset} disabled={!!job} onBlur={e => {
-              const offset = +e.target.value; if (offset < 0 || offset >= track.duration) return;
+              const offset = +e.target.value; if (offset < 0 || offset >= track.duration || offset === track.firstBeatOffset) return;
               const updated = setBeatGrid(track, track.bpm, offset);
               mutate(p => ({ ...p, customTracks: [...p.customTracks.filter(t => t.id !== track.id), updated] })); chooseMusic(track.id);
             }}/></Field><Field label="Start music at (seconds)"><input type="number" min="0" max={track.duration} step="0.1" value={project.musicOffset} disabled={!!job} onChange={e => chooseMusic(track.id, Math.max(0, +e.target.value))}/></Field></div>
@@ -641,9 +643,9 @@ function Empty({ icon, title, text, action, label, disabled }: { icon: React.Rea
   return <div className="empty-state"><span>{icon}</span><h2>{title}</h2><p>{text}</p><button className="button secondary" onClick={action} disabled={disabled}>{label}</button></div>;
 }
 function Waveform({ track, duration, offset }: { track?: Track; duration: number; offset: number }) {
-  const beats = musicBeats(track, duration, offset);
+  const markers = musicMarkers(track, duration, offset);
   return <div className="waveform" aria-label="Music waveform and beat markers">
-    <div className="wave-label"><span>{track?.title || 'Original sound'}</span><small>{track?.bpm ? track.bpm + ' BPM' : ''}</small></div>
+    <div className="wave-label"><span>{track?.title || 'Original sound'}</span><small>{track?.bpm ? track.bpm + (track.rhythm?.mode === 'tracked' ? ' BPM typical' : ' BPM') : ''}</small></div>
     <svg viewBox="0 0 1000 45" preserveAspectRatio="none" role="img" aria-label="Music waveform on the final film timeline">
       {track?.waveform?.length && Array.from({ length: 240 }, (_, i) => {
         const cycle = track.musicalDuration || track.duration, t = (i / 240 * duration + offset) % cycle;
@@ -651,9 +653,12 @@ function Waveform({ track, duration, offset }: { track?: Track; duration: number
         return <rect key={i} x={i * 1000 / 240} y={22 - value * 18} width="2.5" height={Math.max(1, value * 36)} rx="1"/>;
       })}
     </svg>
-    <div className="beat-caption">Target beats <span>Estimated grid used for cut timing</span></div>
+    <div className="beat-caption">Cut targets <span>{track?.rhythm?.mode === 'tracked' ? markers.length ? 'Tracked beats · accents · half-beats' : 'No tracked pulse in this music segment' : track?.rhythm?.mode === 'unmetered' ? 'No reliable pulse found' : track?.rhythm?.mode === 'manual' ? 'Manual grid · derived half-beats' : 'Estimated beats · derived half-beats'}</span></div>
     <svg className="beat-grid" viewBox="0 0 1000 24" preserveAspectRatio="none" role="img" aria-label="Target beats used to time cuts">
-      {beats.map((b, i) => <line key={i} x1={b / Math.max(.01, duration) * 1000} x2={b / Math.max(.01, duration) * 1000} y1={i % 4 === 0 ? 1 : 9} y2="23" className={i % 4 === 0 ? 'bar-beat' : 'beat'}><title>{b.toFixed(2)} seconds</title></line>)}
-    </svg><div className="timeline-ruler"><span>0:00</span><span>{formatTime(duration / 2)}</span><span>{formatTime(duration)}</span></div>
+      {markers.map((m, i) => <line key={i} x1={m.time / Math.max(.01, duration) * 1000} x2={m.time / Math.max(.01, duration) * 1000}
+        y1={m.kind === 'subdivision' ? 16 : m.strength >= .65 ? 1 : 8} y2="23"
+        className={m.kind === 'subdivision' ? 'subdivision ' + m.evidence : m.strength >= .65 ? 'beat accent' : 'beat'}>
+        <title>{m.time.toFixed(2)} seconds · {m.kind === 'beat' ? m.evidence + (m.strength >= .65 ? ' accent' : ' beat') : m.evidence === 'onset' ? 'onset-supported half-beat' : 'interpolated half-beat'}</title></line>)}
+    </svg>{markers.length > 0 && <div className="beat-legend">Tall: accent · Short: half-beat · Dotted: interpolated · Accents are not bar markers</div>}<div className="timeline-ruler"><span>0:00</span><span>{formatTime(duration / 2)}</span><span>{formatTime(duration)}</span></div>
   </div>;
 }

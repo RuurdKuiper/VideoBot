@@ -1,0 +1,40 @@
+import { test, expect } from '@playwright/test';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+
+test('stored tracked beats, half-beats and manual-grid restoration share the edit timeline', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
+  let apiCalls = 0; await page.route('https://api.openai.com/**', async route => { apiCalls++; await route.abort(); });
+  await page.goto('/'); await page.getByRole('button', { name: 'Try a sample trip' }).click();
+  await expect(page.getByRole('heading', { name: 'A film that feels like you.' })).toBeVisible();
+  await expect(page.getByText('Tracked beats · accents · half-beats', { exact: true })).toBeVisible();
+  expect(await page.locator('.beat-grid .beat').count()).toBeGreaterThan(5);
+  expect(await page.locator('.beat-grid .subdivision').count()).toBeGreaterThan(5);
+  await expect(page.locator('.beat-grid .bar-beat')).toHaveCount(0);
+  const save = async (name: string) => {
+    const pending = page.waitForEvent('download'); await page.getByRole('button', { name: 'Download project', exact: true }).first().click();
+    const file = path.resolve('artifacts/' + name + '.json'); await (await pending).saveAs(file); return JSON.parse(await fs.readFile(file, 'utf8'));
+  };
+  const initial = await save('rhythm-initial');
+  await page.getByRole('button', { name: 'Music Find your rhythm' }).click();
+  await page.getByLabel('Tempo (BPM)', { exact: true }).focus();
+  await page.getByLabel('Tempo (BPM)', { exact: true }).press('Tab');
+  await expect(page.getByRole('button', { name: 'Restore analysed beats', exact: true })).toHaveCount(0);
+  await page.getByLabel('Tempo (BPM)', { exact: true }).fill('123');
+  await page.getByLabel('Tempo (BPM)', { exact: true }).press('Tab');
+  await expect(page.getByRole('button', { name: 'Restore analysed beats', exact: true })).toBeVisible();
+  const manual = await save('rhythm-manual');
+  expect(manual.customTracks.find((t: any) => t.id === manual.musicId)).toMatchObject({ bpm: 123, rhythm: { mode: 'manual' } });
+  await page.getByRole('button', { name: 'Edit Make it feel like you' }).click();
+  await expect(page.getByText('Manual grid · derived half-beats', { exact: true })).toBeVisible();
+  expect(await page.locator('.beat-grid .subdivision.interpolated').count()).toBeGreaterThan(5);
+  await page.getByRole('button', { name: 'Music Find your rhythm' }).click();
+  await page.getByRole('button', { name: 'Restore analysed beats', exact: true }).click();
+  const restored = await save('rhythm-restored');
+  expect(restored.customTracks.some((t: any) => t.id === restored.musicId)).toBe(false);
+  expect(restored.musicId).toBe(initial.musicId);
+  await page.getByRole('button', { name: 'Edit Make it feel like you' }).click();
+  await expect(page.getByText('Tracked beats · accents · half-beats', { exact: true })).toBeVisible();
+  await page.screenshot({ path: 'artifacts/interface-rhythm-tracking.png' });
+  expect(apiCalls).toBe(0); expect(errors).toEqual([]);
+});

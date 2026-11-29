@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Copy and locally analyze the owner-supplied VideoBot music collection.
 
-Requires numpy, ffmpeg and ffprobe. No API calls, network, or secret access.
+Requires scripts/requirements-music.txt, ffmpeg and ffprobe. No API calls, network, or secret access.
 Source MP3s are copied byte-for-byte from music/ into public/music/.
-Tempo, beat offset and sections are heuristic estimates, not authored markers.
+Beat times follow locally varying tempo. Accents/subdivisions and sections remain heuristic, not authored musical markers.
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ import shutil
 import subprocess
 
 import numpy as np
+from beat_tracking import track_rhythm, VERSION as RHYTHM_VERSION
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "music"
@@ -82,52 +83,6 @@ def onset_envelope(pcm):
     return normalize(onset)
 
 
-def estimate_grid(onset, duration):
-    """Constant-tempo autocorrelation grid with an explicitly heuristic confidence."""
-    if len(onset) < 400 or float(onset.max(initial=0)) == 0:
-        return 100.0, 0.0, [round(i * .6, 6) for i in range(int(duration/.6)+1) if i*.6<duration], 0.0
-    # Restrict estimation to musical material, ignoring long fades/tails.
-    active = np.flatnonzero(onset > .12)
-    first = int(active[0]) if len(active) else 0
-    last = int(active[-1]) if len(active) else len(onset)
-    analysis = onset[first:last+1]
-    # Evaluate 60-180 BPM at a fine resolution. A weak prior resolves common
-    # half/double-time ambiguity without pretending to know the true meter.
-    scores = []
-    bpms = np.arange(60.0, 180.01, .25)
-    indexes = np.arange(len(analysis))
-    for bpm in bpms:
-        lag = 6000 / bpm
-        score = 0.0
-        weight = 0.0
-        for multiple, importance in [(1, 1.0), (2, .5), (3, .25), (.5, .15)]:
-            delta = lag * multiple
-            valid = indexes >= delta
-            if np.any(valid):
-                shifted = np.interp(indexes[valid] - delta, indexes, analysis)
-                score += importance * float(np.mean(analysis[valid] * shifted))
-                weight += importance
-        prior = .94 + .06 * np.exp(-.5 * ((bpm-112)/35)**2)
-        scores.append(score/max(weight, .01) * prior)
-    best = int(np.argmax(scores))
-    bpm = float(bpms[best])
-    period = 6000/bpm
-    # Grid phase scans average onset strength near predicted beats. Spectral
-    # frames are centered, so convert the phase back to waveform sample time.
-    best_phase, best_strength = 0.0, -1.0
-    for phase in np.arange(0, period, .25):
-        positions = np.arange(phase, len(onset), period)
-        strength = float(np.mean(np.interp(positions, np.arange(len(onset)), onset)))
-        if strength > best_strength:
-            best_phase, best_strength = float(phase), strength
-    offset = (best_phase * HOP / RATE + WINDOW/(2*RATE)) % (60/bpm)
-    beats = [round(float(t), 6) for t in np.arange(offset, duration, 60/bpm)]
-    spread = float(np.percentile(scores, 95) - np.median(scores))
-    prominence = (float(scores[best])-float(np.median(scores))) / max(spread, 1e-9)
-    confidence = float(np.clip(.25 + .13*prominence, .25, .78))
-    return round(bpm, 2), round(offset, 6), beats, round(confidence, 3)
-
-
 def analyze(entry, cached=None):
     name, moods = entry["id"], entry["moods"]
     source = SOURCE / entry["sourceFile"]
@@ -142,7 +97,7 @@ def analyze(entry, cached=None):
     metadata_fields = {key: entry[key] for key in ["title", "artist", "genres", "moods", "types", "vocalStatus", "description", "sourceUrl", "sourceTitle", "metadataSource"] if key in entry}
     metadata_fields.update(originalFilename=entry["originalFilename"], sourceFilename=source.name,
                            provenance=f"Supplied in music/; bundled distribution requested by project owner on {entry['authorizedOn']}")
-    if cached and cached.get("sha256") == digest:
+    if cached and cached.get("sha256") == digest and cached.get("rhythm", {}).get("version") == RHYTHM_VERSION and cached.get("rhythm", {}).get("sourceHash") == digest:
         return {**cached, **metadata_fields, "file": destination.name}
     metadata = probe(destination)
     pcm = decode(destination)
@@ -150,7 +105,8 @@ def analyze(entry, cached=None):
     rms = rms_bins(pcm)
     waveform = normalize(rms)
     onset = onset_envelope(pcm)
-    bpm, offset, beats, confidence = estimate_grid(onset, duration)
+    rhythm = track_rhythm(onset, duration, digest, RATE, HOP, WINDOW)
+    bpm, offset, beats, confidence = (rhythm[k] for k in ["bpm", "firstBeatOffset", "beats", "confidence"])
     level = float(np.sqrt(np.mean(pcm.astype(np.float64)**2)))
     rhythmic_activity = float(np.mean(onset > .2))
     energy = float(np.clip(.15 + .45*np.clip((bpm-60)/120,0,1) + .25*np.clip(level/.25,0,1) + .15*np.clip(rhythmic_activity/.4,0,1), .15,.95))
@@ -169,7 +125,7 @@ def analyze(entry, cached=None):
         moods=moods, energy=round(energy,4),
         license="Owner-cleared", licenseUrl="music/LICENSE.md",
         waveform=[round(float(value),6) for value in waveform], confidence=confidence,
-        analysisMethod="Local spectral-onset constant-tempo estimate; grid and sections are editable heuristics",
+        analysisMethod=rhythm["rhythm"]["method"], rhythm=rhythm["rhythm"],
         sha256=digest, fileSize=source.stat().st_size,
         containerDuration=float(metadata["format"]["duration"]),
     )

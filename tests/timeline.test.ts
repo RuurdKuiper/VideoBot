@@ -3,6 +3,7 @@ import { defaults, newProject, totalDuration, type Asset, type Project, type Tra
 import { localStory, makeTimeline, musicBeats, validateTimeline } from '../src/timeline';
 import { applyEdit, type EditResponse } from '../src/openai';
 import { audioFeatures } from '../src/features';
+import { musicMarkers } from '../src/rhythm';
 
 function asset(id: string, kind: Asset['kind'] = 'photo', duration = 0, day = 1): Asset {
   return { id, name: id + '.jpg', kind, duration, firstTimestamp: 0, width: 1920, height: 1080, size: 100,
@@ -22,7 +23,7 @@ describe('timeline scheduling', () => {
     const { shots } = makeTimeline(p, [proposal('video', 45, 50), proposal('photo')], track);
     expect(totalDuration(shots)).toBe(10);
     expect(shots[0].sourceIn).toBeGreaterThan(40);
-    expect(Math.min(...musicBeats(track, 10).map(b => Math.abs(b - shots[1].timelineStart)))).toBeLessThan(1 / 30);
+    expect(Math.min(...musicMarkers(track, 10).map(m => Math.abs(m.time - shots[1].timelineStart)))).toBeLessThan(1 / 30);
     expect(validateTimeline(shots, p.assets)).toEqual([]);
   });
   it('honors source capacity and uses photos to fill remaining duration', () => {

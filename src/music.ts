@@ -8,6 +8,7 @@ export function mergeTracks(catalog: Track[], custom: Track[]): Track[] {
     const original = result.get(track.id);
     result.set(track.id, { ...original, ...track,
       genres: track.genres ?? original?.genres, types: track.types ?? original?.types,
+      rhythm: track.rhythm,
       description: track.description ?? original?.description, vocalStatus: track.vocalStatus ?? original?.vocalStatus });
   }
   return [...result.values()];

@@ -303,3 +303,49 @@ editable generic text, four distinct successive soundtrack choices, absent
 permission badges, and a manual 50% crop surviving those music changes. The live
 build exported a 4.030688-second 480×854 H.264/AAC portrait MP4 with no page errors
 or AI calls (artifacts/hosted-partial-crop.mp4 and hosted-partial-project.json).
+
+## Precomputed individual beats and subdivisions — 2026-11-29
+
+The standard catalog now uses offline librosa 0.11 dynamic-programming tracking
+with spectral onsets and a time-varying tempo prior (`librosa-dynamic-v2`). All
+19 original audio hashes are unchanged. Catalog annotations contain 4,979
+individual beat times, corresponding onset strengths, a local tempo profile,
+and 4,960 half-beat positions. Of these subdivisions, 2,839 have a nearby onset;
+the remainder are explicitly interpolated. Source hash plus tracker version
+control reuse; a repeated v2 preparation produces identical catalog bytes.
+The developer environment is isolated in ignored .venv-music/; dependencies are
+not part of the browser bundle. Reproduction is documented in public/music/README.md.
+
+- **88 unit tests pass**: nonuniform timestamps, offset/loop mapping, preference
+  for beats/accents, feasible half-beats, source/action/lock constraints, manual
+  grids, old projects, saved metadata, full-catalog annotation/hash integrity and
+  unmetered silence behavior.
+- **Five offline controlled-audio tests pass**: steady clicks, accelerating
+  tempo, swung offbeats, quiet introduction and silence. Within a 70 ms matching
+  tolerance, steady/swing/accelerating cases achieve 100% precision/recall;
+  median error is 18 ms for steady/swing and 14.4 ms for acceleration. These are
+  synthetic checks of the timing pipeline, not measured accuracy on real songs.
+- **34 Chrome checks pass**, with the opt-in long benchmark skipped. Includes
+  actual MP4 exports, source audio/reference checks, consecutive-clip preview,
+  persistence, manual BPM switching/restoration, and tracked/subdivision marker
+  display. Merely focusing/leaving the BPM field retains tracked data. Build
+  and distribution/secret checks pass. No paid AI calls.
+
+The initial tracker trimmed Journey Begins' quieter introduction through 23.55s,
+leaving a short preview without markers. Version 2 disables that global weak-beat
+trim and removes only unsupported end positions; the first tracked beat is now
+1.302s. The quiet-intro regression protects this case. An actually untracked
+segment shows an explicit message instead of fabricated markers.
+
+Tall markers represent stronger onsets (accents), not detected bar starts,
+downbeats, or meter. Dotted half-beats are interpolated. Pulse ambiguity,
+half/double tempo, rubato, sparse textures and vocal/percussion confusion remain
+possible; confidence is heuristic. Four section labels remain equal-duration
+hints, not detected musical phrases. Uploaded audio still uses its once-on-import
+browser RMS tempo/phase estimate and is labelled estimated. Manual corrections
+replace tracking with a regular grid; Restore analysed beats returns standard
+tracks to their stored annotations. Existing projects retain their selected
+cuts until a song change or settings/story refresh retimes them.
+
+Artifacts: beat-tracking-report.json, interface-rhythm-tracking.png and rhythm-*
+project snapshots in the ignored artifacts/ folder.

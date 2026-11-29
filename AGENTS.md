@@ -17,6 +17,10 @@ actual user workflow.
   distribution as the standard library; see its permission notice. Maintain
   scripts/music-library.json for names/tags/provenance; preserve existing IDs
   and audio bytes. Do not infer confirmed instrumental status from missing vocals metadata.
+- Bundled rhythm is precomputed offline with scripts/prepare-music.py; preserve
+  source hash/version coupling. Song selection only reads stored annotations.
+  Keep tracked beats, onset-supported and interpolated subdivisions distinct;
+  do not call onset accents downbeats. Manual BPM/phase grids override tracking.
 - Story, manual edits, chat, preview, and export share the same timeline model.
   Preserve source bounds, chronology, shot locks, explicit music choices, and
   separation of source timestamps from final soundtrack timestamps.

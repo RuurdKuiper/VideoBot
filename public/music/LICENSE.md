@@ -47,10 +47,11 @@ licensing provenance or replace underlying creator/platform terms. Original
 rights remain with their holders. Refer to each track's linked source listing
 for applicable information, including any Content ID registration.
 
-Reproduce unchanged copying and local audio analysis with:
+Reproduce unchanged copying and local audio analysis after the setup in
+[README.md](README.md):
 
 ```sh
-python3 scripts/prepare-music.py
+.venv-music/bin/python scripts/prepare-music.py
 ```
 
 ## Optional original generated scores

@@ -126,5 +126,6 @@ export function createAudioMixer(project: Project, files: Map<string, File>, mus
 export function setBeatGrid(track: Track, bpm: number, offset: number): Track {
   return { ...track, bpm, firstBeatOffset: offset,
     beats: Array.from({ length: Math.ceil(track.duration * bpm / 60) }, (_, i) => offset + i * 60 / bpm).filter(t => t < track.duration),
+    rhythm: { version: 'manual-v1', mode: 'manual', method: 'User-adjusted constant tempo and first beat', confidence: 1, beatStrengths: [], subdivisions: [], tempo: [] },
     confidence: 1 };
 }

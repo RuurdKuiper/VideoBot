@@ -74,7 +74,7 @@ Source timestamps are presentation times rather than frame-index assumptions. Cu
 
 Preview and export share composition instructions. Preview video seeking/playback remains approximate; export uses timestamped decoding.
 
-Bundled music uses precomputed spectral-onset analysis; uploaded music uses local RMS-energy onset analysis. Both estimate a constant tempo and beat phase, then build an evenly spaced grid. These are audio-derived cut targets, not individually tracked beats/downbeats throughout the song. Music tempo/phase detection is heuristic, especially for quiet, syncopated, or changing-tempo tracks. The editor provides manual correction instead of treating an estimated grid as musical ground truth.
+The 19 bundled tracks have precomputed individual beat timestamps, local tempo, onset strengths and half-beat subdivisions. Offline preparation uses librosa dynamic-programming tracking with local tempo estimates; see [music preparation](public/music/README.md). Song changes reuse these annotations without analysing the audio again. Cuts prefer nearby beats/accents and can use subdivisions. Stronger onsets are accents, not verified downbeats; interpolated half-beats are dotted. BPM/first-beat edits switch to a manual grid; **Restore analysed beats** returns to stored annotations. Uploaded music retains a local once-on-import tempo/phase estimate, labelled as estimated. Beat tracking is heuristic, particularly for sparse, syncopated or changing-tempo music; manual correction remains available.
 
 ## Checks
 

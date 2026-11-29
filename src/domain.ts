@@ -135,9 +135,16 @@ export const ShotSchema = z.object({
   framing: FramingSchema.optional(),
 });
 export type Shot = z.infer<typeof ShotSchema>;
+export const RhythmSchema = z.object({
+  version: z.string().max(80), mode: z.enum(['tracked', 'estimated', 'manual', 'unmetered']), method: z.string().max(400),
+  sourceHash: z.string().regex(/^[a-f0-9]{64}$/).optional(), confidence: z.number().min(0).max(1),
+  beatStrengths: z.array(z.number().min(0).max(1)).max(30000),
+  subdivisions: z.array(z.object({ time: z.number().min(0), strength: z.number().min(0).max(1), evidence: z.enum(['onset', 'interpolated']) })).max(30000),
+  tempo: z.array(z.object({ time: z.number().min(0), bpm: z.number().min(30).max(240) })).max(10000),
+});
 export const TrackSchema = z.object({
   id: z.string(), title: z.string(), artist: z.string(), file: z.string(), duration: z.number().positive(),
-  musicalDuration: z.number().positive().optional(), bpm: z.number().min(30).max(240),
+  rhythm: RhythmSchema.optional(), musicalDuration: z.number().positive().optional(), bpm: z.number().min(30).max(240),
   firstBeatOffset: z.number(), beats: z.array(z.number()), sections: z.array(z.object({
     time: z.number(), label: z.string(), energy: z.number(),
   })), moods: z.array(z.string()), energy: z.number(), license: z.string(), licenseUrl: z.string(),

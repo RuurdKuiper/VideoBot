@@ -1,0 +1,2 @@
+# Offline developer tooling only; never bundled in the browser app.
+librosa==0.11.0

@@ -1,4 +1,5 @@
 import { musicBriefScore } from './music';
+import { musicMarkers, chooseCutFrame } from './rhythm';
 import { assetTime, totalDuration, uid, type Asset, type Project, type Proposal, type Shot, type Story, type Track, type Settings } from './domain';
 import { editorialFields, qualityDecision, usableWindows } from './quality';
 import { suggestFraming } from './framing';
@@ -7,15 +8,7 @@ export function chronological(assets: Asset[]) {
   return [...assets].sort((a, b) => assetTime(a) - assetTime(b) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }
 export function musicBeats(track: Track | undefined, duration: number, offset = 0): number[] {
-  if (!track) return [];
-  const cycle = track.musicalDuration || track.duration;
-  const base = track.beats.length ? track.beats : Array.from({ length: Math.ceil(cycle * track.bpm / 60) },
-    (_, i) => track.firstBeatOffset + i * 60 / track.bpm);
-  const beats: number[] = [];
-  for (let loop = Math.floor(offset / cycle); loop * cycle < offset + duration + cycle; loop++) for (const b of base) {
-    const t = b + loop * cycle - offset; if (t > 0 && t <= duration) beats.push(t);
-  }
-  return beats.sort((a, b) => a - b);
+  return musicMarkers(track, duration, offset).filter(m => m.kind === 'beat').map(m => m.time);
 }
 const styleFactor = (settings: Settings) => settings.editStyle === 'energetic' ? .75 : settings.editStyle === 'reflective' ? 1.25 : 1;
 export function localStory(project: Project): Story {
@@ -165,12 +158,15 @@ export function makeTimeline(project: Project, proposals: Proposal[], track?: Tr
     }
     remaining -= allocated; active = active.filter(i => lengths[i] < capacities[i]); if (!allocated) break;
   }
-  const beats = musicBeats(track, target / fps, project.musicOffset); let frame = 0;
+  const markers = musicMarkers(track, target / fps, project.musicOffset); let frame = 0;
   entries.forEach((e, i) => {
     if (!e.shot.locked && i < entries.length - 1 && !entries[i + 1].shot.locked) {
       const desired = frame + lengths[i];
-      const snapped = beats.map(t => Math.round(t * fps)).filter(b => Math.abs(b - desired) <= Math.min(fps * .45, lengths[i] * .2))
-        .sort((a, b) => Math.abs(a - desired) - Math.abs(b - desired))[0];
+      const snapped = chooseCutFrame(markers, desired, { fps,
+        tolerance: Math.min(fps * .45, lengths[i] * .2),
+        min: Math.max(frame + e.minimum, desired + lengths[i + 1] - capacities[i + 1]),
+        max: Math.min(frame + capacities[i], desired + lengths[i + 1] - entries[i + 1].minimum),
+        major: e.shot.role === 'establish' || entries[i + 1].shot.role === 'payoff' });
       if (snapped !== undefined) {
         const delta = snapped - desired;
         if (lengths[i] + delta >= e.minimum && lengths[i] + delta <= capacities[i]
