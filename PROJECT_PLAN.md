@@ -558,6 +558,8 @@ Published source fc2c015 via successful Pages workflow 46267741811. Hosted Chrom
 
 - [x] Remove unknown/excluded/unsupported media references and their proposed shots from AI stories and chat rewrites, without another AI call or removing original media.
 - [x] Clean chapter references, drop empty affected chapters and retain a usable chapter when all chapter references were bad. Notify the user to review narrative text for skipped moments.
-- [ ] Preserve the previous edit if no valid shots remain; retain stale-revision, source-range, locked-shot and protected-action validation. Verify recovery and publication.
+- [x] Preserve the previous edit if no valid shots remain; retain stale-revision, source-range, locked-shot and protected-action validation. Verify recovery and publication.
 
 Validation before publication: 95 unit tests, all 35 default Chrome checks, build and distribution/secret checks pass (the optional long benchmark is skipped). The new browser regression accepts a partly invalid model story with one request, repairs a subsequent chat rewrite with one request, and retains that story/timeline when a third response contains only unavailable shots. Unit cases also cover chapter-only errors, excluded/unsupported assets, fallback chapters, locked shots, invalid protected ranges, stale revisions and atomic failure. No paid API requests.
+
+Published b28f78b via successful Pages workflow 46269218844. The new regression also passes against the live minified GitHub Pages app with controlled API responses: partial story and chat recovery each need one response; an all-unavailable rewrite keeps the prior story/timeline. No paid AI calls.

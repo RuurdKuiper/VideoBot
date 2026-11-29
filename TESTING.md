@@ -378,3 +378,9 @@ valid: a missing browser file handle is not treated as a hallucinated asset ID.
 The optional long benchmark is skipped. The new scenario uses exactly three
 mocked model responses for three user requests, with no reanalysis/automatic
 retry. Build and distribution/secret checks pass. No paid AI requests were made.
+
+Published source b28f78b passed Pages workflow 46269218844. The new recovery
+regression passes against the live minified GitHub Pages app too, with controlled
+API responses: successful partial planning/chat repair and all-unavailable
+replacement preservation. Three user requests use three mocked responses;
+no automatic retry or paid AI request is needed.
