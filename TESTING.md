@@ -349,3 +349,9 @@ cuts until a song change or settings/story refresh retimes them.
 
 Artifacts: beat-tracking-report.json, interface-rhythm-tracking.png and rhythm-*
 project snapshots in the ignored artifacts/ folder.
+
+Hosted verification: source fc2c015 passed Pages workflow 46267741811. The live
+catalog's 19 v2 annotations match local beat arrays and source hashes. Chrome
+showed 32 tracked beat markers plus 31 subdivisions in the 20-second sample,
+and exported a 4.030688-second H.264/AAC MP4 at 480p. No page errors or API calls
+occurred. Artifacts: hosted-rhythm.png and hosted-rhythm.mp4.
