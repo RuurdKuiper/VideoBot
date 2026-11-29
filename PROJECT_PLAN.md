@@ -553,3 +553,11 @@ Published fe8dbfc through successful Pages run 46266223865. Hosted Chrome confir
 Validation before publication: 88 unit tests, five controlled-audio tests, and all 34 default Chrome checks pass (the opt-in five-minute benchmark is skipped). Build and distribution/secret checks pass. The 19 unchanged audio files now carry 4,979 individual beat times and 4,960 half-beat positions (2,839 supported by nearby onsets). Source SHA-256/version coupling and identical-byte cache reuse are verified. Known click tracks achieve 100% precision/recall within 70 ms, with median errors of 14.4 ms for an accelerating pulse and 18 ms for steady/swing examples; these figures are not accuracy claims for the supplied songs. A quiet-intro regression guards against overly aggressive weak-beat trimming. No paid API calls; uploads retain their existing once-on-import browser estimate.
 
 Published source fc2c015 via successful Pages workflow 46267741811. Hosted Chrome verified all 19 v2 annotations against local timestamps/hashes, showed 32 tracked beats and 31 half-beats in the sample's 20-second view, and exported a 4.030688-second H.264/AAC MP4 without page errors or AI requests.
+
+## 26. Recover stories with unavailable media references
+
+- [x] Remove unknown/excluded/unsupported media references and their proposed shots from AI stories and chat rewrites, without another AI call or removing original media.
+- [x] Clean chapter references, drop empty affected chapters and retain a usable chapter when all chapter references were bad. Notify the user to review narrative text for skipped moments.
+- [ ] Preserve the previous edit if no valid shots remain; retain stale-revision, source-range, locked-shot and protected-action validation. Verify recovery and publication.
+
+Validation before publication: 95 unit tests, all 35 default Chrome checks, build and distribution/secret checks pass (the optional long benchmark is skipped). The new browser regression accepts a partly invalid model story with one request, repairs a subsequent chat rewrite with one request, and retains that story/timeline when a third response contains only unavailable shots. Unit cases also cover chapter-only errors, excluded/unsupported assets, fallback chapters, locked shots, invalid protected ranges, stale revisions and atomic failure. No paid API requests.

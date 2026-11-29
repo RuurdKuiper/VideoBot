@@ -1,3 +1,4 @@
+import { recoverStory } from './story';
 import { z } from 'zod';
 import { AnalysisResponseSchema, FramingResponseSchema, StorySchema, StoryResponseSchema, ProposalSchema, dimensions, spent, uid, revise,
   type Analysis, type Asset, type Project, type Sample, type Settings, type Usage, type Story, type Track } from './domain';
@@ -169,15 +170,14 @@ export function planningContext(project: Project, tracks: Track[] = []) {
     lockedShots: project.shots.filter(s => s.locked),
   };
 }
-export async function planStory(client: OpenAIClient, project: Project, signal?: AbortSignal, tracks: Track[] = []): Promise<Story> {
+export async function planStory(client: OpenAIClient, project: Project, signal?: AbortSignal, tracks: Track[] = [], onNotice?: (notice: string) => void): Promise<Story> {
   const result = await client.request('Plan story', StoryResponseSchema, storyRules,
     JSON.stringify(planningContext(project, tracks)), [], true, signal, 12000);
-  const ids = new Set(project.assets.filter(a => a.included && a.status === 'ready').map(a => a.id));
-  if (!result.shots.length || result.shots.some(s => !ids.has(s.assetId))
-    || result.chapters.some(c => c.assetIds.some(id => !ids.has(id)))) throw new Error('The proposed story references unavailable media.');
+  const recovered = recoverStory(result, project.assets);
   if (result.soundtrack.trackId && !tracks.some(t => t.id === result.soundtrack.trackId))
     throw new Error('The proposed soundtrack is unavailable.');
-  return result;
+  recovered.notices.forEach(notice => onNotice?.(notice));
+  return recovered.story;
 }
 const OperationSchema = z.object({
   type: z.enum(['caption', 'trim', 'remove', 'include', 'exclude', 'lock', 'unlock', 'duration', 'music', 'music_volume',
@@ -205,9 +205,10 @@ export async function chatEdit(client: OpenAIClient, project: Project, text: str
       shots: project.shots, tracks: tracks.map(t => ({ id: t.id, title: t.title, moods: t.moods, genres: t.genres ?? [], types: t.types ?? [], vocalStatus: t.vocalStatus ?? 'unknown' })),
       recentChat: project.chat.slice(-8) }), [], !simple, signal, simple ? 3000 : 12000);
 }
-export function applyEdit(project: Project, expectedRevision: number, edit: EditResponse, tracks: Track[]): Project {
+export function applyEdit(project: Project, expectedRevision: number, edit: EditResponse, tracks: Track[], onNotice?: (notice: string) => void): Project {
   if (project.revision !== expectedRevision) throw new Error('The project changed while the editor was thinking. Send the request again against the current version.');
   if (!edit.operations.length && !edit.story) return project;
+  const notices: string[] = [];
   let draft = structuredClone(project), retime = false;
   for (const op of edit.operations) {
     const shot = draft.shots.find(s => s.id === op.target);
@@ -262,22 +263,22 @@ export function applyEdit(project: Project, expectedRevision: number, edit: Edit
     }
   }
   if (edit.story) {
-    const ids = new Set(draft.assets.filter(a => a.included && a.status === 'ready').map(a => a.id));
-    if (edit.story.shots.some(s => !ids.has(s.assetId)) || edit.story.chapters.some(c => c.assetIds.some(id => !ids.has(id))))
-      throw new Error('The revised story references unavailable media.');
-    draft.story = StorySchema.parse(edit.story); retime = true;
+    const recovered = recoverStory(StorySchema.parse(edit.story), draft.assets);
+    draft.story = recovered.story; notices.push(...recovered.notices); retime = true;
     if (!draft.musicChosenByUser) {
       const { chosen: _chosen, ...music } = selectSoundtrack(draft, draft.story, tracks);
       Object.assign(draft, music); draft.musicOffset = 0;
     }
   }
   if (retime) {
-    const proposals = edit.story?.shots ?? proposalsFromShots(draft.shots);
+    const proposals = edit.story ? draft.story!.shots : proposalsFromShots(draft.shots);
     draft.shots = makeTimeline(draft, proposals, tracks.find(t => t.id === draft.musicId), { preserveSelection: !edit.story }).shots;
   } else draft.shots = reflow(draft.shots);
   const errors = validateTimeline(draft.shots, draft.assets, draft.settings.chronological);
   if (errors.length) throw new Error(errors.join(' '));
-  return revise(project, { ...draft, history: project.history }, 'Chat edit');
+  const next = revise(project, { ...draft, history: project.history }, 'Chat edit');
+  notices.forEach(notice => onNotice?.(notice));
+  return next;
 }
 export const estimateAnalysis = (project: Project) => {
   const s = project.settings;

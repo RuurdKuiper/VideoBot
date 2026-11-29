@@ -355,3 +355,26 @@ catalog's 19 v2 annotations match local beat arrays and source hashes. Chrome
 showed 32 tracked beat markers plus 31 subdivisions in the 20-second sample,
 and exported a 4.030688-second H.264/AAC MP4 at 480p. No page errors or API calls
 occurred. Artifacts: hosted-rhythm.png and hosted-rhythm.mp4.
+
+## Recover unavailable story references — 2026-11-29
+
+AI story planning and chat rewrites now use a shared reference cleaner. It
+removes proposed shots referencing unknown, excluded or unsupported assets,
+cleans chapter references, drops empty affected chapters and builds a chapter
+from surviving shots if needed. Distinct unavailable IDs are counted once even
+when repeated in both shot/chapter lists. Imported files/assets stay intact.
+The user sees a skipped-item/shot count and a reminder to review narrative text
+for skipped moments; recovery does not request another model response. Chat
+also retains the notice in its assistant message.
+
+No surviving shots means the replacement is rejected while the previous story
+and timeline remain intact. Existing stale-revision, lock, source-bound and
+protected-action validation still applies; warnings are published only for
+successful repairs. Existing metadata for a source needing relinking remains
+valid: a missing browser file handle is not treated as a hallucinated asset ID.
+
+95 unit tests and all 35 default Chrome checks pass, including the cached
+500-item rewrite regression and the new planning/chat/all-unavailable scenario.
+The optional long benchmark is skipped. The new scenario uses exactly three
+mocked model responses for three user requests, with no reanalysis/automatic
+retry. Build and distribution/secret checks pass. No paid AI requests were made.

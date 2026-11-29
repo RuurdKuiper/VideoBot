@@ -267,10 +267,12 @@ export default function App() {
       await refineAsset(asset, api, signal);
     }
     setStage('story'); setJob({ label: 'Finding the story in your trip', fraction: 0.25 });
-    const p = current.current, story = await planStory(api, p, signal, allTracks());
+    const recoveryNotes: string[] = [];
+    const p = current.current, story = await planStory(api, p, signal, allTracks(), notice => recoveryNotes.push(notice));
     const { chosen, ...music } = selectAutomaticMusic(p, story);
     const draft = { ...current.current, story, ...music };
     const result = makeTimeline(draft, story.shots, chosen);
+    result.notices.unshift(...recoveryNotes);
     for (let i = 0; i < result.shots.length; i++) {
       const s = result.shots[i], a = draft.assets.find(a => a.id === s.assetId)!;
       const evidence = s.framing ?? a.analysis?.framing;
@@ -426,8 +428,10 @@ export default function App() {
     await run(async signal => {
       const p = current.current, revision = p.revision;
       const edit = await chatEdit(client(), p, text, allTracks(), signal);
-      const next = applyEdit(current.current, revision, edit, allTracks());
-      commit({ ...next, chat: [...next.chat, { id: uid(), role: 'assistant' as const, text: edit.message }].slice(-500) });
+      const recoveryNotes: string[] = [];
+      const next = applyEdit(current.current, revision, edit, allTracks(), notice => recoveryNotes.push(notice));
+      commit({ ...next, chat: [...next.chat, { id: uid(), role: 'assistant' as const, text: [edit.message, ...recoveryNotes].join(' ') }].slice(-500) });
+      if (recoveryNotes.length) notify(recoveryNotes.join(' '));
       if (edit.operations.length || edit.story) { invalidateOutput(); if (next.shots.length) setStage('edit'); }
     }, 'Your editor is thinking');
   }

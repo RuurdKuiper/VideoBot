@@ -41,6 +41,9 @@ actual user workflow.
   bounded and clear them with the workspace. A Quick analysis never satisfies a
   Thorough request; legacy results count as Thorough. Preserve budget reservations
   across concurrent requests and do not bill requests cancelled before transmission.
+- AI stories/chat rewrites recover dangling media references via src/story.ts;
+  keep valid shots and clean chapters, report skipped items without an AI retry.
+  Reject all-unusable replacements atomically; do not relax bounds or locks.
 - Cached analysis batches must skip same-object cache writes and coalesce progress
   on task boundaries; clear pending progress timers before a job finishes or fails.
   Large fully cached rewrites must remain covered to prevent React update-depth loops.
